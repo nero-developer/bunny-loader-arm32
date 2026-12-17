@@ -957,8 +957,20 @@ fun ConfigTab(shell: Shell) {
     Box {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = EdgePad)) {
             val options = ctx.getSharedPreferences("settings", 0)
-            if (dev.bunnyloader.Arm32Sodium.supported && options.getBoolean("sodium", false)) {
+            if (dev.bunnyloader.Arm32Sodium.supported) {
                 SectionTitle("ARM32 Sodium")
+                SettingsGroup(
+                    {
+                        var active by remember { mutableStateOf(options.getBoolean("sodium", false)) }
+                        Setting("ARM32 Sodium", tr("SodiumRestartInfo"), active) {
+                            active = it
+                            options.edit().putBoolean("sodium", it).apply()
+                            Toast.makeText(ctx, tr("SodiumRestart"), Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+            }
+            if (dev.bunnyloader.Arm32Sodium.supported && options.getBoolean("sodium", false)) {
                 SettingsGroup(
                     {
                         var fast by remember { mutableStateOf(options.getBoolean("sodiumFast", false)) }

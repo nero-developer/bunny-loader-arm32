@@ -16,13 +16,13 @@ static class LegacyGetters
             foreach (var property in type.Properties)
             {
                 var getter = property.GetMethod;
-                if (getter == null || !getter.IsStatic || !getter.IsPublic || getter.HasParameters) continue;
+                if (getter == null || !getter.IsPublic || getter.HasParameters) continue;
                 var result = getter.ReturnType;
                 while (result is RequiredModifierType modifier) result = modifier.ElementType;
                 if (result is not ByReferenceType reference) continue;
                 var value = type.Methods.FirstOrDefault(m => m.Name == "__" + getter.Name &&
-                    m.IsStatic && m.IsPrivate && !m.HasParameters && m.ReturnType.FullName == reference.ElementType.FullName);
-                if (value == null || type.Methods.Any(m => m.Name == getter.Name && !m.HasParameters &&
+                    m.IsStatic == getter.IsStatic && m.IsPrivate && !m.HasParameters && m.ReturnType.FullName == reference.ElementType.FullName);
+                if (value == null || type.Methods.Any(m => m.Name == getter.Name && m.IsStatic == getter.IsStatic && !m.HasParameters &&
                     m.ReturnType.FullName == value.ReturnType.FullName)) continue;
                 value.Name = getter.Name;
                 value.IsPublic = true;

@@ -33,6 +33,11 @@ internal static unsafe class TownAttackHooks
             InstallProjectileAttack(type);
             wanted &= ~1u;
         }
+        if (IntPtr.Size == 4 && (wanted & 2) != 0)
+        {
+            InstallDraw(type);
+            wanted &= ~2u;
+        }
         if (wanted != 0 && Host.Native()->InstallTownNPCHooks(type, wanted, &Event) == 0)
             throw new InvalidOperationException($"Town NPC hooks could not be installed for type {type}");
     }
@@ -45,6 +50,48 @@ internal static unsafe class TownAttackHooks
             return;
         }
         if (Host.Native()->InstallTownNPCHooks(-1, 1, &Event) == 0) throw new InvalidOperationException("Town NPC attack hooks could not be installed for every NPC");
+    }
+
+    static readonly System.Collections.Generic.HashSet<int> drawTypes = new();
+
+    static int AttackType(NPC npc)
+    {
+        var types = Terraria.ID.NPCID.Sets.AttackType;
+        int type = npc.type;
+        return types.Pointer != IntPtr.Zero && (uint)type < (uint)types.Length ? types[type] : -1;
+    }
+
+    static void InstallDraw(int type)
+    {
+        drawTypes.Add(type);
+        ItemHooks.Once("TownAttackDrawArm", () =>
+        {
+            ArmDrawHooks.Install();
+            On_Main.DrawNPCExtras += (orig, self, npc, before, height, y, color, half, effects, screen) =>
+            {
+                var outer = ArmDrawHooks.Current;
+                ArmDrawHooks.Current = default;
+                try
+                {
+                    if (!npc.IsNull && (drawTypes.Contains(-1) || drawTypes.Contains(npc.type)))
+                    {
+                        int kind = AttackType(npc);
+                        var ai = npc.ai;
+                        if (ai.Pointer != IntPtr.Zero && ai.Length > 0 &&
+                            ((kind == 1 && ai[0] == 12) || (kind == 3 && ai[0] == 15)))
+                        {
+                            ArmDrawHooks.Current.Npc = npc.Pointer;
+                            ArmDrawHooks.Current.Attack = kind;
+                        }
+                    }
+                    bool active = ArmDrawHooks.Current.Npc != IntPtr.Zero;
+                    if (active) ArmDrawHooks.Enter();
+                    try { orig(self, npc, before, height, y, color, half, effects, screen); }
+                    finally { if (active) ArmDrawHooks.Leave(); }
+                }
+                finally { ArmDrawHooks.Current = outer; }
+            };
+        });
     }
 
     static readonly System.Collections.Generic.HashSet<int> projectileTypes = new();
@@ -81,12 +128,70 @@ internal static unsafe class TownAttackHooks
                     }
                     finally { attacker = current; }
                 };
+            On_NPC.GetSwingStats += (orig, npc, max, tick, direction, width, height) =>
+            {
+                if (attacker != IntPtr.Zero && attacker == npc.Pointer && AttackType(npc) == 3)
+                {
+                    IntPtr previous = attacker;
+                    attacker = IntPtr.Zero;
+                    try { NPCLoader.TownNPCAttackSwing(npc, ref width, ref height); }
+                    finally { attacker = previous; }
+                }
+                return orig(npc, max, tick, direction, width, height);
+            };
+            On_NPC.StrikeNPC += (orig, target, damage, knockback, direction, crit, network, owner) =>
+            {
+                IntPtr previous = attacker;
+                if (network || previous == IntPtr.Zero || previous == target.Pointer)
+                    return orig(target, damage, knockback, direction, crit, network, owner);
+                attacker = IntPtr.Zero;
+                try
+                {
+                    NPC npc = new(previous);
+                    if (AttackType(npc) == 3 && npc.ai[0] == 15)
+                    {
+                        damage = (int)(damage * NPCExtraHooks.TownDamage(npc));
+                        NPCLoader.TownNPCAttackStrength(npc, ref damage, ref knockback);
+                    }
+                    return orig(target, damage, knockback, direction, crit, network, owner);
+                }
+                finally { attacker = previous; }
+            };
+            int* lighting = NPCGates.Flag<On_Lighting.hook_AddLight_Vector2_float_float_float>();
+            On_Lighting.AddLight_Vector2_float_float_float += (orig, position, r, g, b) =>
+            {
+                IntPtr previous = attacker;
+                if (previous != IntPtr.Zero)
+                {
+                    NPC npc = new(previous);
+                    if (AttackType(npc) == 2 && npc.ai[0] == 14)
+                    {
+                        float aura = 1;
+                        attacker = IntPtr.Zero;
+                        try { NPCLoader.TownNPCAttackMagic(npc, ref aura); }
+                        finally { attacker = previous; }
+                        if (float.IsFinite(aura))
+                        {
+                            r *= aura;
+                            g *= aura;
+                            b *= aura;
+                        }
+                    }
+                }
+                orig(position, r, g, b);
+            };
             On_NPC.AI_007_TownEntities += (orig, npc) =>
             {
                 IntPtr previous = attacker;
                 attacker = projectileTypes.Contains(-1) || projectileTypes.Contains(npc.type) ? npc.Pointer : IntPtr.Zero;
+                bool active = attacker != IntPtr.Zero && AttackType(npc) == 2;
+                if (active) System.Threading.Interlocked.Increment(ref *lighting);
                 try { orig(npc); }
-                finally { attacker = previous; }
+                finally
+                {
+                    if (active) System.Threading.Interlocked.Decrement(ref *lighting);
+                    attacker = previous;
+                }
             };
         });
     }

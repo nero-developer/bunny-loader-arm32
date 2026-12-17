@@ -1,30 +1,75 @@
-# ARMv7 Mod Port
+<h1 align="center">Bunny Loader ARM32</h1>
 
-Port não oficial baseado no [Bunny Loader](https://github.com/JonataOliveiraa/Bunny-Loader) para Android de 32 bits (armeabi-v7a). O foco é executar mods em aparelhos como o Galaxy A13. Este repositório publica o código em desenvolvimento, sem APK, arquivos de Terraria ou chaves de assinatura.
+<p align="center"><strong>An unofficial port for 32-bit Android devices</strong><br>
+Based on <a href="https://github.com/JonataOliveiraa/Bunny-Loader">Bunny Loader</a> by JonataOliveiraa and contributors.</p>
 
-## Compatibilidade
+<p align="center">
+  <img alt="Android ARMv7" src="https://img.shields.io/badge/Android-armeabi--v7a-3DDC84?logo=android">
+  <img alt="C# and .NET 10" src="https://img.shields.io/badge/C%23-.NET%2010-512BD4?logo=dotnet">
+  <img alt="Source only" src="https://img.shields.io/badge/status-source%20only-d89b34">
+  <a href="LICENSE.md"><img alt="License" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-596982"></a>
+</p>
 
-Em uma versão anterior, o usuário relatou que Improved Movement e Lights and Shadows funcionaram. Homeward Journey apresentou erro na rotina de loot e a seta de Boss Cursor ainda não foi confirmada. A revisão atual não foi compilada nem testada. Não há garantia de compatibilidade universal.
+<p align="center">
+  <a href="#compatibility">Compatibility</a> ·
+  <a href="#build-locally">Build locally</a> ·
+  <a href="docs/resource-packs-steam-subpacks.md">Steam Workshop</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/nero-developer/bunny-loader-arm32/releases">Releases</a>
+</p>
 
-O port inclui ajustes de navegação e rolagem do catálogo, geração de chamadas C# para ARM32, eventos de NPCs e desenho de itens. Veja as limitações por evento no [histórico técnico](CHANGELOG.md).
+> [!IMPORTANT]
+> **No APK is available yet.** This repository tracks development of the ARMv7 port. The first APK will appear on the Releases page when the port is ready. You need your own copy of Terraria Mobile.
 
-## Preparação local no Windows
+## Compatibility
 
-Use JDK 17, Android SDK 34, NDK 30.0.16248370 e .NET SDK conforme [global.json](global.json). Configure o Android SDK em local.properties. A compilação depende de arquivos locais obtidos da sua própria cópia do jogo. Não misture versões ou arquiteturas.
+The goal is to run the same C# mods as the upstream loader on devices with a 32-bit Android runtime. The Galaxy A13 is the primary device used during development. The current source revision has not been built or tested.
 
-- Em app/src/main/jniLibs/armeabi-v7a/ coloque libmain.so, libunity.so, libil2cpp.so e libGNS_Wrapper.so.
-- Em terraria1456_assets/src/main/assets/ mantenha os dados da mesma versão, incluindo bin/Data/Managed/Metadata/global-metadata.dat.
-- Em refs/DummyDll/ coloque as referências ARM32 para o gerador, inclusive Assembly-CSharp.dll. As classes Unity ficam em app/libs/unity-classes.jar.
-- Para assinar uma release local, configure storeFile, storePassword, keyAlias e keyPassword em keystore.properties. Nunca publique esse arquivo.
+| Area | Current status |
+| --- | --- |
+| Launcher | Keeps tabs alive and reuses catalog data while scrolling. |
+| Runtime | Generates ARMv7 call frames for pointers, numeric arguments and value types. |
+| NPCs | Includes scaling, loot and town attack hooks. Timing and targeting still differ from ARM64. |
+| Drawing | Includes world items, inventory icons and town attack sprites. See [known limitations](CHANGELOG.md). |
+| Resource packs | Includes the Steam Workshop importer, subpack selection and XNB conversion. |
 
-Com os pré-requisitos locais, use o PowerShell na raiz. A opção arm32Only seleciona ponteiros de quatro bytes no gerador.
+### Mod reports
+
+These reports apply to an **earlier local build**. They are not compatibility guarantees for the latest commit.
+
+| Mod | Report |
+| --- | --- |
+| Improved Movement | Reported working |
+| Lights and Shadows | Reported working |
+| Homeward Journey | NPC loot error reported. The revised hook is unverified. |
+| Boss Cursor | The game opened. The off-screen boss indicator is unconfirmed. |
+
+When [reporting an issue](https://github.com/nero-developer/bunny-loader-arm32/issues), include your Android version, CPU architecture, game build, mod version and the first relevant error. Remove private information from logs.
+
+## Build locally
+
+Use JDK 17, Android SDK 34, NDK 30.0.16248370 and the [.NET SDK pinned by the project](global.json). Set the Android SDK path in `local.properties`. Keep all game files from the same build.
+
+| Local path | Contents |
+| --- | --- |
+| `app/src/main/jniLibs/armeabi-v7a/` | ARMv7 libraries including libmain.so, libunity.so, libil2cpp.so and libGNS_Wrapper.so |
+| `terraria1456_assets/src/main/assets/` | Game data including bin/Data/Managed/Metadata/global-metadata.dat |
+| `refs/DummyDll/` | ARM32 references including Assembly-CSharp.dll |
+| `app/libs/unity-classes.jar` | Matching Unity Java classes |
+| `keystore.properties` | Local release signing settings for storeFile, storePassword, keyAlias and keyPassword |
+
+In PowerShell, run the following from the repository root. The ARM32 flag selects four-byte pointers for the C# generator.
 
 ```powershell
 .\gradlew.bat :app:assembleRelease "-Pbl.arm32Only=true" --max-workers=1 --no-parallel
 ```
 
-## Créditos e distribuição
+Keep signing keys, game assets, dumps and proprietary libraries out of Git.
 
-Projeto original de [JonataOliveiraa e colaboradores](https://github.com/JonataOliveiraa/Bunny-Loader). Integração do [Steam Workshop e pacotes de recursos](docs/resource-packs-steam-subpacks.md) baseada no [trabalho de MantovaniDevTrue](https://github.com/JonataOliveiraa/Bunny-Loader/pull/16). Adaptação ARMv7 mantida por nero-developer.
+## Credits and license
 
-Uso não comercial conforme [LICENSE.md](LICENSE.md). Consulte os [avisos de terceiros](THIRD_PARTY_NOTICES.md) e a [política de marcas](TRADEMARKS.md). O código preserva recursos do projeto original para uso local. Antes de distribuir um aplicativo modificado, use nome, ícone, arte e identificador próprios conforme a política do projeto. Este port não é uma distribuição oficial.
+- [Bunny Loader](https://github.com/JonataOliveiraa/Bunny-Loader) by JonataOliveiraa and contributors
+- [Steam resource packs](https://github.com/JonataOliveiraa/Bunny-Loader/pull/16) by MantovaniDevTrue
+- ARMv7 adaptation by [nero-developer](https://github.com/nero-developer)
+
+This is an independent, noncommercial project. Read the [license](LICENSE.md), [third-party notices](THIRD_PARTY_NOTICES.md) and [trademark policy](TRADEMARKS.md). A distributed build requires its own name, artwork and application ID under the upstream policy unless separate permission applies.

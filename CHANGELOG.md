@@ -1,11 +1,23 @@
-# Histórico técnico ARM32
+# Changelog
 
-## ARMv7 | alterações no código sem validação em aparelho
+## Unreleased
 
-- ProxyGen e DotnetCall usam 32 palavras de 32 bits para montar chamadas ARM. Argumentos de 64 bits têm alinhamento de duas palavras. Estruturas maiores que quatro bytes usam endereço de retorno. GameCall separa ponteiros, cores de quatro bytes e inteiros de 64 bits.
-- NPCs usam eventos de escala e um adaptador em torno da rotina de loot para PreKill e OnKill. O momento desses eventos pode diferir do ARM64.
-- TownAttackHooks acompanha a IA de NPCs da cidade para aplicar dano, recuo, tipo e velocidade na criação do projétil. Atraso, gravidade, dispersão, ataques corpo a corpo e desenho ainda não têm equivalência completa.
-- ItemDrawHooks chama PreDraw e PostDraw ao redor do desenho de itens e ícones. Permite cancelar o desenho original. Iluminação, origem e escala do ícone são estimadas. Mudanças de rotação e escala no mundo chegam ao PostDraw, mas não ao desenho original.
-- Integração do [PR 16 de MantovaniDevTrue](https://github.com/JonataOliveiraa/Bunny-Loader/pull/16), revisão f1784ba7. Inclui Steam Workshop, subpacotes, Zstd, XNB, fontes, sons, traduções e sincronização. NativeApi preserva o tamanho da tabela anterior quando o runtime antigo não oferece ResourceSoundPacks.
-- A instalação extrai pacotes em uma pasta temporária antes de substituir a versão instalada. O instalador mantém a cópia anterior durante a troca.
+### Town NPCs and drawing
 
+- Route ARMv7 town attack drawing through DrawNPCExtras and three SpriteBatch overloads. Gun and swing callbacks can change the texture, frame, scale and position.
+- Use the current NPC during town AI to adjust swing dimensions, direct melee damage, knockback and magic light intensity.
+- Capture the texture from DrawItem_GetBasics and apply world item rotation and scale changes to the first matching sprite. Restore the previous scope after nested draws.
+- Use native flags to limit sprite and lighting callbacks to relevant operations.
+
+### Known limitations
+
+- The draw adapter depends on AI states and the first matching sprite call. Extra layers, custom animations and other overloads can behave differently. Inventory lighting and icon placement are estimates.
+- Projectile selection and speed are applied at spawn. Cooldown, shot intervals, delay, gravity correction and random spread still lack equivalent ARM32 timing. Swing dimensions do not guarantee full hitbox parity.
+- Loot callbacks wrap the loot routine. Their order can differ from ARM64. No build or device validation has been performed on this revision.
+
+### Earlier port work
+
+- Added ARM32 argument packing, eight-byte alignment for wide values and indirect structure returns. Separated pointer-sized arguments from 64-bit integers.
+- Added NPC scaling and loot handling, projectile adjustments and world and inventory item drawing callbacks.
+- Integrated [Steam resource packs](https://github.com/JonataOliveiraa/Bunny-Loader/pull/16) from MantovaniDevTrue at f1784ba7, including SteamPipe, Zstd, XNB conversion, subpacks, translations and synchronization. Kept the old native table size for runtimes without ResourceSoundPacks.
+- Stage package extraction before replacing an installed version and retain the previous copy during replacement.

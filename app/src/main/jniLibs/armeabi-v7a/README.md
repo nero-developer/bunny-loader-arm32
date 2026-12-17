@@ -1,1 +1,1 @@
-Use bibliotecas ARMv7 da mesma versão dos dados e referências. Veja o [guia de preparação](../../../../../README.md).
+Use ARMv7 libraries from the same game build as the assets and references. See the [build guide](../../../../../README.md#build-locally).

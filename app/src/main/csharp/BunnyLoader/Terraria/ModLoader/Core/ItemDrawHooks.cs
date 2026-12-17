@@ -62,6 +62,8 @@ internal static unsafe class ItemDrawHooks
                 worldActive = (byte*)NativeMemory.AllocZeroed(1);
                 if (IntPtr.Size == 4)
                 {
+                    ArmDrawHooks.Install();
+                    On_Main.DrawItem_GetBasics += CaptureTexture;
                     On_Main.DrawItem += DrawWorld;
                     return;
                 }
@@ -100,7 +102,24 @@ internal static unsafe class ItemDrawHooks
 
     static bool Wanted(bool global, Item item) => !item.IsNull && (global || ItemLoader.Get(item.type) != null);
 
+    static void CaptureTexture(On_Main.orig_DrawItem_GetBasics orig, Main self, Item item, int slot,
+        out Texture2D texture, out Rectangle frame, out Rectangle glowmaskFrame)
+    {
+        orig(self, item, slot, out texture, out frame, out glowmaskFrame);
+        if (!inWorldCallback && worldDrawn && slot == worldIndex && worldItem != IntPtr.Zero &&
+            new WorldItem(worldItem).inner.Pointer == item.Pointer)
+            ArmDrawHooks.Current.Texture = texture.Pointer;
+    }
+
     static void DrawWorld(On_Main.orig_DrawItem orig, Main self, WorldItem world, int slot)
+    {
+        var outer = ArmDrawHooks.Current;
+        ArmDrawHooks.Current = default;
+        try { DrawScoped(orig, self, world, slot); }
+        finally { ArmDrawHooks.Current = outer; }
+    }
+
+    static void DrawScoped(On_Main.orig_DrawItem orig, Main self, WorldItem world, int slot)
     {
         if (inWorldCallback || world.IsNull || !Wanted(globalWorld, world.inner))
         {
@@ -122,10 +141,19 @@ internal static unsafe class ItemDrawHooks
                 Vector2 center = world.Center;
                 Color light = Lighting.GetColor((int)(center.X / 16), (int)(center.Y / 16));
                 WorldArgs args = new() { Light = light, Alpha = world.inner.GetAlpha(light), Scale = world.scale };
+                float initial = args.Scale;
                 draw = RunWorldPre(&args) != 0;
+                ArmDrawHooks.Current.Rotation = args.Rotation;
+                ArmDrawHooks.Current.Scale = initial != 0 ? args.Scale / initial : 1;
             }
             catch (Exception e) { ItemHooks.Report("PreDrawInWorld", e); }
-            if (draw) orig(self, world, slot);
+            if (draw)
+            {
+                ArmDrawHooks.Enter();
+                try { orig(self, world, slot); }
+                finally { ArmDrawHooks.Leave(); }
+            }
+            ArmDrawHooks.Current = default;
             RunWorldPost();
         }
         finally

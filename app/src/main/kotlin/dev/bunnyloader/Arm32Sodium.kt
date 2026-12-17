@@ -58,6 +58,7 @@ class Arm32Sodium(activity: Activity) {
 
     companion object {
         val supported = !Process.is64Bit() && android.os.Build.SUPPORTED_32_BIT_ABIS.contains("armeabi-v7a")
+        const val UID = "2ff5d2dd-4af1-4cf4-b33c-d38f4eedd216"
         const val ENABLED = "sodium"
         const val FAST = "sodiumFast"
         const val BREAK = "sodiumBreak"

@@ -48,6 +48,7 @@ class ModRepository(private val context: Context) {
         .filter { it.isDirectory && !it.name.startsWith('.') }
         .mapNotNull { dir -> readManifest(dir)?.let { dir to it } }
         .filter { (_, m) -> m.hasValidUid }
+        .filter { (_, m) -> m.uid != dev.bunnyloader.Arm32Sodium.UID || dev.bunnyloader.Arm32Sodium.supported }
         .mapNotNull { (dir, m) -> reclassify(dir, m).takeIf { settle(dir, it) } }
         .distinctBy { it.uid }
         val saved = savedOrder()
@@ -270,6 +271,7 @@ class ModRepository(private val context: Context) {
     }
 
     private fun checkManifest(root: File, manifest: ModManifest, resourcePackOnly: Boolean) {
+        require(manifest.uid != dev.bunnyloader.Arm32Sodium.UID) { "ARM32 Sodium is bundled with the launcher" }
         require(manifest.hasValidUid) {
             if (manifest.uid.isBlank()) {
                 "pacote sem uid. Todo mod precisa de um uid emitido pelo site " +
@@ -581,10 +583,17 @@ class ModRepository(private val context: Context) {
     fun entryName(uid: String): String? = dirOf(uid)?.let { entryOf(it)?.name }
 
     /** O pacote esta no disco: script de mod, imagens de textura ou fontes no lugar. */
-    fun hasEntry(uid: String): Boolean = dirOf(uid)?.let { entryOf(it) != null } ?: false
+    fun hasEntry(uid: String): Boolean {
+        val dir = dirOf(uid) ?: return false
+        if (uid == dev.bunnyloader.Arm32Sodium.UID) {
+            return dev.bunnyloader.Arm32Sodium.supported && readManifest(dir)?.uid == uid
+        }
+        return entryOf(dir) != null
+    }
 
     private fun entryOf(dir: File): File? {
         val m = readManifest(dir) ?: return null
+        if (m.uid == dev.bunnyloader.Arm32Sodium.UID) return null
         if (m.packType == PackType.TEXTURE) return TexturePackFiles.images(dir)?.takeIf { TexturePackFiles.hasImages(dir) }
         if (m.packType == PackType.FONT) return TexturePackFiles.fonts(dir)?.takeIf { TexturePackFiles.hasFonts(dir) }
         if (m.packType == PackType.SOUND) {

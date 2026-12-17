@@ -13,6 +13,7 @@ Based on <a href="https://github.com/JonataOliveiraa/Bunny-Loader">Bunny Loader<
 <p align="center">
   <a href="#compatibility">Compatibility</a> ·
   <a href="#build-locally">Build locally</a> ·
+  <a href="docs/ARM32-Sodium.md">ARM32 Sodium</a> ·
   <a href="docs/resource-packs-steam-subpacks.md">Steam Workshop</a> ·
   <a href="docs/armv7-hook-coverage.md">Hook coverage</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
@@ -24,11 +25,12 @@ Based on <a href="https://github.com/JonataOliveiraa/Bunny-Loader">Bunny Loader<
 
 ## Compatibility
 
-The goal is to run the same C# mods as the upstream loader on devices with a 32-bit Android runtime. The Galaxy A13 is the primary device used during development. The current source revision has not been built or tested.
+The goal is to run the same C# mods as the upstream loader on devices with a 32-bit Android runtime. The Galaxy A13 is the primary device used during development.
 
 | Area | Current status |
 | --- | --- |
 | Launcher | Keeps tabs alive and reuses catalog data while scrolling. |
+| [ARM32 Sodium](docs/ARM32-Sodium.md) | Preinstalled performance mod. Enable it in Packages and restart the launcher to access Turbo and FPS Break. |
 | Runtime | Generates ARMv7 call frames for pointers, numeric arguments and value types. |
 | NPCs | Town attacks include cooldown, delay, shot intervals, gravity, spread and melee dimensions. Scaling and loot hooks are also present. |
 | Drawing | Native stages cover world items, inventory icons and town attack sprites. See [fallback behavior](CHANGELOG.md#compatibility-and-fallback-behavior). |

@@ -448,7 +448,7 @@
   "TexturesFonts": "Textures/Fonts",
   "SteamImported": "%1$s imported from Steam."
   ,"SodiumRestart": "Reiniciar"
-  ,"SodiumRestartInfo": "Reinicia el launcher para activar el mod integrado y desbloquear Turbo y FPS Break en Configuración."
+  ,"SodiumRestartInfo": "Reinicia el launcher para aplicar el cambio y actualizar las opciones de Sodium en Configuración."
   ,"SodiumScale": "Renderiza al 75% de resolución."
   ,"SodiumTurbo": "Renderiza al 50% de resolución."
   ,"SodiumBreak": "Solicita 120 FPS a Unity."

@@ -14,11 +14,11 @@ This document describes a small, compatibility-first reorganization for the 32-b
 
 Keep ARMv7 calling-convention code in `Interop/GameCall.cs`, `script/dotnet`, and `content`. Each hook should have a small adapter with the exact native signature and a managed method that owns validation. Do not mix Android UI code into native hook files.
 
-## Built-in modules
+## Preinstalled mods
 
-ARM32 Sodium is a built-in ARMv7 module. It is initialized from `GameActivity` after the Unity surface exists. Its settings live in the Settings screen after activation and restart. It must never appear as a downloadable catalog package.
+Ship ARM32 Sodium in `assets/mods/arm32-sodium`. Use the same manifest, on-disk package, detail page and enabled state as the rest of the installed mods. Keep the UID stable across updates. Use the old launcher preference only for migration.
 
-The module owns surface scaling, touch coordinate mapping, frame pacing requests, and an independent low-memory policy. It must not change Terraria simulation ticks, network packets, or multiplayer rules.
+Read the active package state before launching the game. Initialize the frame pacing request before Unity starts and attach scaling and touch mapping when its surface is ready. Keep these client features out of the list of assemblies the host expects. Leave simulation ticks and network packets unchanged.
 
 ## Catalog flow
 

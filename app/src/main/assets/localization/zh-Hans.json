@@ -448,7 +448,7 @@
   "TexturesFonts": "Textures/Fonts",
   "SteamImported": "%1$s imported from Steam."
   ,"SodiumRestart": "重启"
-  ,"SodiumRestartInfo": "重启加载器以启用内置模组，并在设置中显示 Turbo 和 FPS Break。"
+  ,"SodiumRestartInfo": "重启加载器以应用更改，并更新设置中的 Sodium 选项。"
   ,"SodiumScale": "以 75% 分辨率渲染。"
   ,"SodiumTurbo": "以 50% 分辨率渲染。"
   ,"SodiumBreak": "向 Unity 请求 120 FPS。"

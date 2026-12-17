@@ -1,0 +1,19 @@
+{
+  "uid": "2ff5d2dd-4af1-4cf4-b33c-d38f4eedd216",
+  "id": "ARM32Sodium",
+  "name": "ARM32 Sodium",
+  "version": "1.0.0",
+  "author": "Bunny Loader ARM32",
+  "category": "Utility",
+  "type": "mod",
+  "blVersion": 3,
+  "summary": "Lower the render resolution on ARMv7 to reduce GPU work.",
+  "localizedSummaries": {
+    "es-ES": "Reduce la resolución de renderizado en ARMv7.",
+    "pt-BR": "Reduz a resolução de renderização no ARMv7 para aliviar a GPU.",
+    "ru-RU": "Снижает разрешение рендеринга на ARMv7.",
+    "th-TH": "ลดความละเอียดการเรนเดอร์บน ARMv7",
+    "vi-VN": "Giảm độ phân giải kết xuất trên ARMv7.",
+    "zh-Hans": "降低 ARMv7 设备上的渲染分辨率。"
+  }
+}

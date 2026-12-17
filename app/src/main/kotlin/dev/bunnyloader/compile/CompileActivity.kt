@@ -205,8 +205,13 @@ class CompileActivity : ComponentActivity() {
 
         private fun gameStart(context: Context): Intent {
             val prefs = context.getSharedPreferences("settings", 0)
+            val sodium = dev.bunnyloader.Arm32Sodium.UID
+            val enabled = if (dev.bunnyloader.Arm32Sodium.supported) {
+                val repo = ModRepository(context)
+                repo.hasEntry(sodium) && repo.isEnabled(sodium)
+            } else false
             return Intent(context, GameActivity::class.java).apply {
-                putExtra("sodium", prefs.getBoolean("sodium", false))
+                putExtra("sodium", enabled)
                 putExtra("sodiumFast", prefs.getBoolean("sodiumFast", false))
                 putExtra("sodiumBreak", prefs.getBoolean("sodiumBreak", false))
             }

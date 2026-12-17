@@ -151,6 +151,27 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
 
     BackHandler(enabled = openMod != null) { openMod = null }
 
+    if (shell.sodiumRestart != null) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { shell.finishSodiumActivation(false) },
+            title = { androidx.compose.material3.Text("ARM32 Sodium") },
+            text = { androidx.compose.material3.Text(dev.bunnyloader.ui.tr("SodiumRestartInfo")) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    shell.finishSodiumActivation(true)
+                    val launcher = android.content.ComponentName(context, LauncherActivity::class.java)
+                    context.startActivity(android.content.Intent.makeRestartActivityTask(launcher))
+                }) { androidx.compose.material3.Text(dev.bunnyloader.ui.tr("SodiumRestart")) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { shell.finishSodiumActivation(false) }) {
+                    androidx.compose.material3.Text(dev.bunnyloader.ui.tr("Cancel"))
+                }
+            },
+        )
+    }
+
     // Voltou do jogo ou do gerenciador de arquivos: relê bunny_packs, que pode
     // ter pacote novo ou editado à mão.
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle

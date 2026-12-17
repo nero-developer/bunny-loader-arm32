@@ -4,6 +4,10 @@
 
 ### ARM32 Sodium and mod compatibility
 
+- Ship ARM32 Sodium in `assets/mods/arm32-sodium` with a manifest, icon, localized summary, English and Brazilian Portuguese descriptions, and three Galaxy A13 screenshots.
+- Install the package on first launch or upgrade. Migrate the old launcher switch once, retain Turbo and FPS Break preferences, and use the installed mod's activation state for subsequent launches.
+- Use the same switch on the package card and mod details page. Confirm the restart before saving the change. Hide the performance controls while the mod is disabled.
+- Keep surface setup in the Android client and frame pacing in the native runtime. Exclude the reserved package UID from external imports and C# compilation. Log Unity's target after the game resets it with FPS Break enabled.
 - Scale the Unity surface to 75% by default or 50% in Turbo, with a 480-pixel floor on the short side. Scale touch coordinates with the surface. Disable Sodium for native resolution.
 - FPS Break requests 120 FPS when Unity receives a 60 FPS target. Device pacing still applies. The simulation and multiplayer tick rate are unchanged.
 - Pass large list and dictionary values inline on ARMv7. This fixes the startup crash seen when registering Split bestiary data on the Galaxy A13.

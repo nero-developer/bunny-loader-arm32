@@ -1,23 +1,35 @@
 # ARM32 Sodium
 
-ARM32 Sodium is a built-in performance module for 32-bit Android builds of Bunny Loader. It is loaded only on ARMv7 devices and does not change Terraria's simulation or multiplayer protocol.
+<img src="../app/src/main/assets/mods/arm32-sodium/icon.png" width="108" alt="A white rabbit holding a cyan processor">
 
-## What it does
+ARM32 Sodium comes preinstalled on ARMv7. Open **Packages → Mods → ARM32 Sodium** to see its description and screenshots. Enable it and choose **Restart**. The **Settings** tab now contains Turbo and FPS Break. Launch the game again after changing either setting.
 
-- Uses a reduced render surface to lower GPU work on devices such as the Galaxy A13.
-- Keeps Android launcher and game touch coordinates aligned with the scaled Unity surface.
-- Offers Turbo mode for a more aggressive render scale.
-- Requests a 120 FPS target from Unity when FPS Break is enabled. The display may still present at 60 Hz.
-- Keeps the module out of the downloadable mod catalog.
+## Choosing a setting
 
-## Observed test
+| Mode | What changes |
+| --- | --- |
+| Disabled | Unity uses the original resolution. |
+| Standard | Render at 75% of the original width and height. |
+| Turbo | Render at 50% on each axis. Small text can look softer. |
+| FPS Break | Request 120 FPS from Unity when the game requests 60. A 60 Hz panel can show at most 60 distinct frames per second. |
 
-On the Galaxy A13 test device, Lights and Shadows measured 41.5 FPS while standing and 39.0 FPS while moving with a 1204x540 render surface. Split measured 31.7 FPS during a heavier world scene. These are device measurements, not guarantees for every mod or world.
+The short side stays at or above 480 pixels when the display allows it. The mod scales touch coordinates to match the game surface. The host does not need the package.
 
-![Test screen](screenshots/sodium-test.png)
+## Galaxy A13 measurements
 
-## Icon reference
+Short Android SurfaceFlinger samples in the same small single-player world on build 20 gave the following results. World time and NPC positions varied between runs.
 
-![Pixel art icon reference](ARM32-Sodium-icon-reference.png)
+| Mode | Render surface | Presented FPS |
+| --- | --- | ---: |
+| Standard | 1806 × 810 | 52.3 |
+| Turbo | 1204 × 540 | 53.4 |
+| Turbo and FPS Break | 1204 × 540 | 59.2 |
 
-The reference uses a CPU, sword, and cyan motion trails with hard pixel edges. Zayah can replace it with the final sprite while keeping the silhouette and small-size readability.
+Earlier runs with Lights and Shadows measured 41.5 FPS standing still and 39.0 FPS moving at 1204 × 540. A heavier Split scene reached 31.7 FPS. [Earlier test capture](screenshots/sodium-test.png).
+
+![Turbo in a local world](../app/src/main/assets/mods/arm32-sodium/thumbnails/01-turbo.png)
+![The item browser with Turbo enabled](../app/src/main/assets/mods/arm32-sodium/thumbnails/02-item-menu.png)
+
+## How it loads
+
+The launcher copies the [package](../app/src/main/assets/mods/arm32-sodium) to `bunny_packs` and stores its enabled state under its UID. Upgrades retain the old switch setting. The mod uses a client-side entry point built into the APK because frame pacing must be configured before Unity starts. The package has no C# DLL to send to another player.

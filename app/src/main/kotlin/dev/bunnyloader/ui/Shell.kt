@@ -766,7 +766,24 @@ class Shell(context: Context) {
         mutatePackages { catalog.uninstall(uid) }
     }
 
+    var sodiumRestart by mutableStateOf<Boolean?>(null)
+        private set
+
+    fun finishSodiumActivation(restart: Boolean) {
+        val enabled = sodiumRestart
+        sodiumRestart = null
+        if (restart && enabled != null) applyEnabled(dev.bunnyloader.Arm32Sodium.UID, enabled)
+    }
+
     fun setEnabled(uid: String, on: Boolean) {
+        if (uid == dev.bunnyloader.Arm32Sodium.UID) {
+            sodiumRestart = on
+            return
+        }
+        applyEnabled(uid, on)
+    }
+
+    private fun applyEnabled(uid: String, on: Boolean) {
         val entry = packages.firstOrNull { it.uid == uid } ?: return
         if (entry.manifest.isOutdated || (uid in enabled) == on) return
         val order = packages.map { it.uid }

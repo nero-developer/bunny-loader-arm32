@@ -67,6 +67,8 @@ class Catalog(private val context: Context) {
             // empacotado errado, ele some da lista em vez de instalar numa
             // pasta que o `list()` do repositorio depois ignora.
             if (!manifest.hasValidUid) return@mapNotNull null
+            if (manifest.uid == dev.bunnyloader.Arm32Sodium.UID &&
+                !dev.bunnyloader.Arm32Sodium.supported) return@mapNotNull null
 
             val shots = THUMBS.firstOrNull { it in files }
             val previews = shots?.let {
@@ -158,6 +160,13 @@ class Catalog(private val context: Context) {
      */
     fun seedOnFirstRun() {
         val prefs = context.getSharedPreferences("catalog", Context.MODE_PRIVATE)
+        val sodium = entries.firstOrNull { it.uid == dev.bunnyloader.Arm32Sodium.UID }
+        if (sodium != null && !prefs.getBoolean("bundledSodiumInstalled", false)) {
+            if (!isInstalled(sodium.uid)) install(sodium)
+            val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            repo.setEnabled(sodium.uid, settings.getBoolean(dev.bunnyloader.Arm32Sodium.ENABLED, false))
+            prefs.edit().putBoolean("bundledSodiumInstalled", true).apply()
+        }
         if (prefs.getBoolean(SEEDED, false)) return
         entries.firstOrNull { it.manifest.featured }?.let { install(it) }
         prefs.edit().putBoolean(SEEDED, true).apply()

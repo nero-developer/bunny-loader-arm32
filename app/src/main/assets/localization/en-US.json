@@ -392,6 +392,8 @@
   "Join": "Join",
   "Community": "Community",
   "DiscordPresence": "Discord status",
+  "SodiumRestart": "Restart",
+  "SodiumRestartInfo": "Restart the launcher to enable the built-in mod and unlock Turbo and FPS Break in Settings. It runs only on this device.",
   "SodiumScale": "Render at 75% resolution next launch. Minimum short side of 480 pixels unless already smaller.",
   "SodiumTurbo": "Use 50% resolution with Sodium to reduce GPU work. May soften text.",
   "SodiumBreak": "Ask Unity for 120 FPS instead of 60 with Sodium. Android may limit the actual frame rate.",

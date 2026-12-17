@@ -447,4 +447,9 @@
   "SteamNoResults": "No public packs found.",
   "TexturesFonts": "Textures/Fonts",
   "SteamImported": "%1$s imported from Steam."
+  ,"SodiumRestart": "Перезапустить"
+  ,"SodiumRestartInfo": "Перезапустите загрузчик, чтобы включить встроенный мод и открыть Turbo и FPS Break в настройках."
+  ,"SodiumScale": "Рендер в 75% разрешения."
+  ,"SodiumTurbo": "Рендер в 50% разрешения."
+  ,"SodiumBreak": "Запросить 120 FPS у Unity."
 }

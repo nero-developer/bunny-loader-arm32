@@ -206,7 +206,7 @@ class CompileActivity : ComponentActivity() {
         private fun gameStart(context: Context): Intent {
             val prefs = context.getSharedPreferences("settings", 0)
             return Intent(context, GameActivity::class.java).apply {
-                putExtra("sodium", prefs.getBoolean("sodium", true))
+                putExtra("sodium", prefs.getBoolean("sodium", false))
                 putExtra("sodiumFast", prefs.getBoolean("sodiumFast", false))
                 putExtra("sodiumBreak", prefs.getBoolean("sodiumBreak", false))
             }

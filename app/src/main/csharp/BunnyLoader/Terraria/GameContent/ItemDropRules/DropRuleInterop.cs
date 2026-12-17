@@ -354,7 +354,7 @@ internal static unsafe class DropRuleInterop
     internal static GameObject NewRateList()
     {
         ref readonly MethodRef method = ref GameInterop.Method(ref reportMethod, N.CommonDrop.Class,
-            "void ReportDroprates(List<DropRateInfo> drops, DropRateInfoChainFeed ratesInfo)", [-1, 16, -1]);
+            "void ReportDroprates(List<DropRateInfo> drops, DropRateInfoChainFeed ratesInfo)", [-1, sizeof(N.DropRateInfoChainFeed), -1]);
         IntPtr result = Host.Native()->NewParameterObject(method.Info, 0);
         if (result == IntPtr.Zero) throw new InvalidOperationException("Could not create the native drop rate list.");
         return new(result);

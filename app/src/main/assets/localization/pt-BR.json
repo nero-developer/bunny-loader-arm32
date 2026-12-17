@@ -392,6 +392,8 @@
   "Join": "Entrar",
   "Community": "Comunidade",
   "DiscordPresence": "Status no Discord",
+  "SodiumRestart": "Reiniciar",
+  "SodiumRestartInfo": "Reinicie o launcher para ativar o mod integrado e liberar Turbo e FPS Break em Config. Ele funciona só no seu aparelho.",
   "SodiumScale": "Usa 75% da resolução ao abrir o jogo. Mantém pelo menos 480 pixels no lado menor se a tela permitir.",
   "SodiumTurbo": "Com o Sodium ligado, usa 50% da resolução para aliviar a GPU. O texto pode perder nitidez.",
   "SodiumBreak": "Com o Sodium ligado, pede 120 FPS à Unity no lugar de 60. O Android pode limitar o resultado.",

@@ -64,7 +64,11 @@ public static unsafe class RarityLoader
         prefix = ItemHooks.Raw("Terraria", "Item", "bool Prefix(int prefixWeWant, out bool rolledPrefixIsTopTier)",
             (IntPtr)(delegate* unmanaged<IntPtr, int, byte*, IntPtr, byte>)&Prefix);
         mouseText = ItemHooks.Raw("Terraria", "Main", "void MouseTextInner(Main.MouseTextCache info, bool worldMouse)",
+#if BL_ARM32
+            (IntPtr)(delegate* unmanaged<IntPtr, MouseTextWords, byte, IntPtr, void>)&MouseTextInner);
+#else
             (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, byte, IntPtr, void>)&MouseTextInner);
+#endif
         ItemHooks.Once("TooltipDraw", ItemTooltipDraw.Install);
     }
 
@@ -122,9 +126,21 @@ public static unsafe class RarityLoader
         item.rare = rare;
     }
 
+#if BL_ARM32
+    struct MouseTextWords
+    {
+        public fixed uint Words[9];
+    }
+
+    [UnmanagedCallersOnly]
+    static void MouseTextInner(IntPtr self, MouseTextWords value, byte worldMouse, IntPtr method)
+    {
+        IntPtr info = (IntPtr)(&value);
+#else
     [UnmanagedCallersOnly]
     static void MouseTextInner(IntPtr self, IntPtr info, byte worldMouse, IntPtr method)
     {
+#endif
         Hook? hook = mouseText;
         if (hook == null) return;
         bool recolored = false;
@@ -143,7 +159,11 @@ public static unsafe class RarityLoader
         {
             var call = GameCall.Returning(RetKind.Int);
             call.Arg(self);
+#if BL_ARM32
+            call.Arg(value);
+#else
             call.Arg(info);
+#endif
             call.Arg(worldMouse);
             call.Arg(method);
             ItemHooks.Original(ref call, hook, "Main.MouseTextInner");

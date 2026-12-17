@@ -6,7 +6,7 @@ import android.system.Os
 import android.view.SurfaceView
 
 class Arm32Sodium(activity: Activity) {
-    private val enabled = supported && activity.intent.getBooleanExtra(ENABLED, true)
+    private val enabled = supported && activity.intent.getBooleanExtra(ENABLED, false)
     private val fast = activity.intent.getBooleanExtra(FAST, false)
 
     init {
@@ -17,7 +17,23 @@ class Arm32Sodium(activity: Activity) {
         }
     }
 
-    val touchTransform = android.graphics.Matrix()
+    private val touchTransform = android.graphics.Matrix()
+
+    fun wrap(activity: Activity, game: android.view.View): android.view.View {
+        if (!enabled) return game
+        return object : android.widget.FrameLayout(activity) {
+            override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+                if (touchTransform.isIdentity) return super.dispatchTouchEvent(event)
+                val scaled = android.view.MotionEvent.obtain(event)
+                return try {
+                    scaled.transform(touchTransform)
+                    super.dispatchTouchEvent(scaled)
+                } finally {
+                    scaled.recycle()
+                }
+            }
+        }.apply { addView(game, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT) }
+    }
 
     fun attach(surface: SurfaceView) {
         if (!enabled) return

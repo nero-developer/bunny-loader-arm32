@@ -956,17 +956,10 @@ fun ConfigTab(shell: Shell) {
 
     Box {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = EdgePad)) {
-            if (dev.bunnyloader.Arm32Sodium.supported) {
-                val options = ctx.getSharedPreferences("settings", 0)
+            val options = ctx.getSharedPreferences("settings", 0)
+            if (dev.bunnyloader.Arm32Sodium.supported && options.getBoolean("sodium", false)) {
                 SectionTitle("ARM32 Sodium")
                 SettingsGroup(
-                    {
-                        var on by remember { mutableStateOf(options.getBoolean("sodium", true)) }
-                        Setting("ARM32 Sodium", tr("SodiumScale"), on) {
-                            on = it
-                            options.edit().putBoolean("sodium", it).apply()
-                        }
-                    },
                     {
                         var fast by remember { mutableStateOf(options.getBoolean("sodiumFast", false)) }
                         Setting("Turbo", tr("SodiumTurbo"), fast) {
@@ -1419,3 +1412,4 @@ private fun SubpackDialog(
         }
     }
 }
+

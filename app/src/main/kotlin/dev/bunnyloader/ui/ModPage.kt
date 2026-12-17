@@ -84,7 +84,16 @@ fun ModDetail(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit) {
 private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit) {
     val catalog = shell.catalog
     // Mod online: a ficha (descrição, autores, imagens) só desce agora.
-    entry.remote?.let { mod -> LaunchedEffect(entry.uid) { shell.requestRemoteFiles(entry.uid, mod.files) } }
+    entry.remote?.let { mod ->
+        val language = UiLocalization.language
+        LaunchedEffect(entry.uid, mod.download.sha256, language) {
+            val (text, media) = mod.files.partition {
+                it.startsWith("description", ignoreCase = true) && it.endsWith(".md", ignoreCase = true)
+            }
+            text.forEach { shell.requestRemoteFiles(entry.uid, listOf(it)) }
+            shell.requestRemoteFiles(entry.uid, media)
+        }
+    }
     val m = entry.manifest
     val uriHandler = LocalUriHandler.current
     val style = remember(m.theme) {

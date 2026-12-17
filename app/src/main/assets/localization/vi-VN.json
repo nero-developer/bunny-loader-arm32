@@ -447,4 +447,9 @@
   "SteamNoResults": "No public packs found.",
   "TexturesFonts": "Textures/Fonts",
   "SteamImported": "%1$s imported from Steam."
+  ,"SodiumRestart": "Khởi động lại"
+  ,"SodiumRestartInfo": "Khởi động lại loader để bật mod tích hợp và mở Turbo cùng FPS Break trong Cài đặt."
+  ,"SodiumScale": "Kết xuất ở 75% độ phân giải."
+  ,"SodiumTurbo": "Kết xuất ở 50% độ phân giải."
+  ,"SodiumBreak": "Yêu cầu Unity chạy 120 FPS."
 }

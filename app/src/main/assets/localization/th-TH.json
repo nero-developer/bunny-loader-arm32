@@ -447,4 +447,9 @@
   "SteamNoResults": "No public packs found.",
   "TexturesFonts": "Textures/Fonts",
   "SteamImported": "%1$s imported from Steam."
+  ,"SodiumRestart": "รีสตาร์ต"
+  ,"SodiumRestartInfo": "รีสตาร์ตตัวโหลดเพื่อเปิดใช้ม็อดในตัวและปลดล็อก Turbo กับ FPS Break ในการตั้งค่า"
+  ,"SodiumScale": "เรนเดอร์ที่ความละเอียด 75%"
+  ,"SodiumTurbo": "เรนเดอร์ที่ความละเอียด 50%"
+  ,"SodiumBreak": "ขอ 120 FPS จาก Unity"
 }

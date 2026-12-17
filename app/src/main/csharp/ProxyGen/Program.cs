@@ -18,6 +18,9 @@ static class Program
 
     static int Main(string[] args)
     {
+        if (args is ["--legacy-getters", var assembly])
+            return LegacyGetters.Add(assembly);
+
         string? dummy = null, outDir = null;
         int pointerSize = 8;
         var typesFiles = new List<string>();

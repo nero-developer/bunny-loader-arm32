@@ -124,7 +124,7 @@ class CompileActivity : ComponentActivity() {
 
     private fun done() {
         if (intent.getBooleanExtra(EXTRA_RETURN_RESULT, false)) setResult(RESULT_OK)
-        else startActivity(Intent(this, GameActivity::class.java))
+        else startActivity(gameStart(this))
         finish()
     }
 
@@ -201,6 +201,15 @@ class CompileActivity : ComponentActivity() {
         }
 
         fun gameIntent(context: Context): Intent =
-            compileIntent(context) ?: Intent(context, GameActivity::class.java)
+            compileIntent(context) ?: gameStart(context)
+
+        private fun gameStart(context: Context): Intent {
+            val prefs = context.getSharedPreferences("settings", 0)
+            return Intent(context, GameActivity::class.java).apply {
+                putExtra("sodium", prefs.getBoolean("sodium", true))
+                putExtra("sodiumFast", prefs.getBoolean("sodiumFast", false))
+                putExtra("sodiumBreak", prefs.getBoolean("sodiumBreak", false))
+            }
+        }
     }
 }

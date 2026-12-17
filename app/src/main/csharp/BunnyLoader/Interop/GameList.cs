@@ -131,7 +131,7 @@ public readonly unsafe struct GameList
         IntPtr fn = Method(Layout, AddMethod, "Add", 1, out IntPtr info);
         var call = GameCall.Returning(RetKind.Int);
         call.Arg(list);
-        if (sizeof(T) > 16) call.Arg((IntPtr)(&item));
+        if (IntPtr.Size == 8 && sizeof(T) > 16) call.Arg((IntPtr)(&item));
         else call.Arg(item);
         call.Arg(info);
         call.Invoke(fn);

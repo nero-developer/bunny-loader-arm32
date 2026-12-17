@@ -17,6 +17,7 @@
     <ProxyGenGenerics>$(MSBuildThisFileDirectory)../ProxyGen/generic-instances.txt</ProxyGenGenerics>
     <ProxyGenDummy>$(RepoRoot)refs/DummyDll</ProxyGenDummy>
     <BlPointerSize Condition="'$(BlPointerSize)' == ''">8</BlPointerSize>
+    <DefineConstants Condition="'$(BlPointerSize)' == '4'">$(DefineConstants);BL_ARM32</DefineConstants>
     <ProxyGenOut>$(RepoRoot)app/build/generated/csharp/</ProxyGenOut>
     <ProxyGenOut Condition="'$(BlPointerSize)' == '4'">$(RepoRoot)app/build/generated/csharp-arm/</ProxyGenOut>
   </PropertyGroup>
@@ -50,6 +51,10 @@
     <ItemGroup>
       <Compile Include="$(ProxyGenOut)*.g.cs" />
     </ItemGroup>
+  </Target>
+
+  <Target Name="AddArm32LegacyGetters" AfterTargets="Build" Condition="'$(BlPointerSize)' == '4'">
+    <Exec Command="dotnet &quot;$(ProxyGenDll)&quot; --legacy-getters &quot;$(TargetPath)&quot;" />
   </Target>
 
 </Project>

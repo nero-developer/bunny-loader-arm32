@@ -4,6 +4,7 @@
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
 
+#include <cstdlib>
 #include <atomic>
 #include <cstdint>
 
@@ -19,7 +20,11 @@ const MethodInfo* g_setTarget60 = nullptr;
 std::atomic<bool> g_reapply{false};
 
 void hkSetTargetFrameRate(int32_t value, const MethodInfo* m) {
-    g_origSetTarget(value == 60 ? 61 : value, m);
+    int target = 61;
+#if defined(__arm__)
+    if (std::getenv("BL_ARM32_FPS_BREAK")) target = 120;
+#endif
+    g_origSetTarget(value == 60 ? target : value, m);
 }
 
 }
@@ -46,7 +51,7 @@ void tickFramePacing() {
     const SetFn set = reinterpret_cast<SetFn>(il2cpp::methodPointer(g_setTarget60));
     set(!target60, g_setTarget60);
     set(target60, g_setTarget60);
-    BL_INFO("frames: target reset by the game (Setting_Target60FPS = %s; 60 becomes 61)", target60 ? "yes" : "no");
+    BL_INFO("frames: target reset by the game (Setting_Target60FPS = %s)", target60 ? "yes" : "no");
 }
 
 }

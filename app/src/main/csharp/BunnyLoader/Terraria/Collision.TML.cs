@@ -13,6 +13,7 @@ public readonly partial struct Collision
         buffer.AsSpan().CopyTo(samples);
     }
 
+#if !BL_ARM32
     public static bool CheckAABBvLineCollision(Vector2 objectPosition, Vector2 objectDimensions, Vector2 lineStart, Vector2 lineEnd, float lineWidth, ref float collisionPoint)
     {
         float half = lineWidth * 0.5f;
@@ -87,4 +88,5 @@ public readonly partial struct Collision
         collisionPoint = MathF.Min(collisionPoint, start.X + t * side.X);
         return true;
     }
+#endif
 }

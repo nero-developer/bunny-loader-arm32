@@ -62,6 +62,7 @@ class GameActivity : Activity() {
         private const val ENABLE_NATIVE_CORE = true
     }
 
+    private var sodium: Arm32Sodium? = null
     private var host: UnityHost? = null
 
     // --- boot ----------------------------------------------------------------
@@ -113,6 +114,7 @@ class GameActivity : Activity() {
         BootLog.add(this, "runtime loaded")
 
         // Depois das libs do jogo carregadas: a sonda precisa achar a libil2cpp.
+        sodium = Arm32Sodium(this)
         if (ENABLE_NATIVE_CORE) startNativeCore() else
             BootLog.add(this, "native core DISABLED")
 
@@ -130,6 +132,7 @@ class GameActivity : Activity() {
         BootLog.add(this, "UnityPlayer created")
         host = unity
         setContentView(view)
+        getSurfaceView()?.let { sodium?.attach(it) }
         view.requestFocus()
         BootLog.add(this, "=== UnityPlayer running ===")
     }
@@ -332,6 +335,18 @@ class GameActivity : Activity() {
     }
 
     // --- input ---------------------------------------------------------------
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val matrix = sodium?.touchTransform
+        if (matrix == null || matrix.isIdentity) return super.dispatchTouchEvent(event)
+        val scaled = MotionEvent.obtain(event)
+        return try {
+            scaled.transform(matrix)
+            super.dispatchTouchEvent(scaled)
+        } finally {
+            scaled.recycle()
+        }
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_MULTIPLE && host?.injectEvent(event) == true) return true

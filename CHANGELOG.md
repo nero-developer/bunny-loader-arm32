@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### ARM32 Sodium and mod compatibility
+
+- Scale the Unity surface to 75% by default or 50% in Turbo, with a 480-pixel floor on the short side. Scale touch coordinates with the surface. Disable Sodium for native resolution.
+- FPS Break requests 120 FPS when Unity receives a 60 FPS target. Device pacing still applies. The simulation and multiplayer tick rate are unchanged.
+- Pass large list and dictionary values inline on ARMv7. This fixes the startup crash seen when registering Split bestiary data on the Galaxy A13.
+- Restore legacy by-value getters alongside static ref-readonly properties in the ARM32 runtime at build time. Mod assemblies stay untouched.
+- Exclude the duplicate collision declaration from ARM32 builds.
+- Known issues include drop report layout checks, some NPC limits, and memory pressure when loading the entire catalog.
+
 ### NPC dialogue, death and callback returns
 
 - Adapted the upstream SetTalkNPC and HappinessClicked hooks for town portraits, localized mood and housing text. Portraits reuse cached images and fall back to the original head for oversized textures.

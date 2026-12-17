@@ -68,7 +68,7 @@ public readonly unsafe struct GameDictionary
             call.Arg(vector.X);
             call.Arg(vector.Y);
         }
-        else if (sizeof(T) > 16) call.Arg((IntPtr)value);
+        else if (IntPtr.Size == 8 && sizeof(T) > 16) call.Arg((IntPtr)value);
         else call.Arg(*value);
     }
 

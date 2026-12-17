@@ -956,6 +956,33 @@ fun ConfigTab(shell: Shell) {
 
     Box {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = EdgePad)) {
+            if (dev.bunnyloader.Arm32Sodium.supported) {
+                val options = ctx.getSharedPreferences("settings", 0)
+                SectionTitle("ARM32 Sodium")
+                SettingsGroup(
+                    {
+                        var on by remember { mutableStateOf(options.getBoolean("sodium", true)) }
+                        Setting("ARM32 Sodium", tr("SodiumScale"), on) {
+                            on = it
+                            options.edit().putBoolean("sodium", it).apply()
+                        }
+                    },
+                    {
+                        var fast by remember { mutableStateOf(options.getBoolean("sodiumFast", false)) }
+                        Setting("Turbo", tr("SodiumTurbo"), fast) {
+                            fast = it
+                            options.edit().putBoolean("sodiumFast", it).apply()
+                        }
+                    },
+                    {
+                        var unlock by remember { mutableStateOf(options.getBoolean("sodiumBreak", false)) }
+                        Setting("FPS Break", tr("SodiumBreak"), unlock) {
+                            unlock = it
+                            options.edit().putBoolean("sodiumBreak", it).apply()
+                        }
+                    },
+                )
+            }
             SectionTitle(tr("Community"))
             DiscordCard()
             Spacer(Modifier.height(10.dp))

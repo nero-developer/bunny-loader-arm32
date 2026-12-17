@@ -14,6 +14,9 @@ namespace {
 
 using SetTargetFn = void (*)(int32_t, const MethodInfo*);
 SetTargetFn g_origSetTarget = nullptr;
+using SetVsyncFn = void (*)(int32_t, const MethodInfo*);
+SetVsyncFn g_setVsync = nullptr;
+const MethodInfo* g_vsyncMethod = nullptr;
 
 const MethodInfo* g_getTarget60 = nullptr;
 const MethodInfo* g_setTarget60 = nullptr;
@@ -24,6 +27,7 @@ void hkSetTargetFrameRate(int32_t value, const MethodInfo* m) {
 #if defined(__arm__)
     if (std::getenv("BL_ARM32_FPS_BREAK")) target = 120;
 #endif
+    if (g_setVsync && target > 60) g_setVsync(0, g_vsyncMethod);
     g_origSetTarget(value == 60 ? target : value, m);
 }
 
@@ -36,6 +40,12 @@ void installFramePacing() {
     if (!set || !hook::install(set, hkSetTargetFrameRate, &g_origSetTarget)) {
         BL_ERROR("frames: Application.set_targetFrameRate not hooked; on a 90 Hz screen the game runs at 45 fps");
         return;
+    }
+    Il2CppClass* quality = il2cpp::findClass({"UnityEngine", "QualitySettings", {}});
+    const MethodInfo* vsync = quality ? a.class_get_method_from_name(quality, "set_vSyncCount", 1) : nullptr;
+    if (vsync) {
+        g_vsyncMethod = vsync;
+        g_setVsync = reinterpret_cast<SetVsyncFn>(il2cpp::methodPointer(vsync));
     }
     Il2CppClass* main = il2cpp::findClass({"Terraria", "Main", {}});
     g_getTarget60 = main ? a.class_get_method_from_name(main, "get_Setting_Target60FPS", 0) : nullptr;

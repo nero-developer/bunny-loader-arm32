@@ -1,0 +1,39 @@
+#include "content/tiles/ModWater.h"
+#include "core/Log.h"
+#include "hook/CodePatch.h"
+#include "il2cpp/Api.h"
+#include "il2cpp/Resolver.h"
+
+namespace bl::runtime {
+
+namespace {
+
+constexpr int kHeaderInFloats = 8;
+
+int g_count = kVanillaWaterStyleCount;
+
+}
+
+bool setWaterStyleCount(int total) {
+    if (total <= g_count) return true;
+    auto& a = il2cpp::api();
+    Il2CppClass* main = il2cpp::findClass({"Terraria", "Main", {}});
+    const MethodInfo* m = main ? a.class_get_method_from_name(main, "DrawWaters", 1) : nullptr;
+    if (!m) {
+        BL_ERROR("mod water: Main.DrawWaters not found");
+        return false;
+    }
+    const auto from = static_cast<uint32_t>(g_count), to = static_cast<uint32_t>(total);
+    const int fade = patchLoopEnd(m, from + kHeaderInFloats, to + kHeaderInFloats);
+    const int draw = patchLoopEnd(m, from, to, true);
+    if (fade != 1 || draw != 1) {
+        BL_ERROR("mod water: Main.DrawWaters loops did not match (fade %d, draw %d; expected 1 and 1): %s",
+                 fade, draw, describeMethodCode(m).c_str());
+        return false;
+    }
+    BL_INFO("mod water: Main.DrawWaters walks %d styles (was %d)", total, g_count);
+    g_count = total;
+    return true;
+}
+
+}

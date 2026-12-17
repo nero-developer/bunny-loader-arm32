@@ -1,0 +1,218 @@
+using System;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace BunnyLoader.Interop;
+
+internal static class GameLayout
+{
+    internal static int Header => 2 * IntPtr.Size;
+    internal static int StringData => Header + sizeof(int);
+    internal static int ArrayLength => 3 * IntPtr.Size;
+    internal static int ArrayData => 4 * IntPtr.Size;
+}
+
+public interface IGameObject
+{
+    IntPtr Pointer { get; }
+}
+
+public readonly struct GameObject : IGameObject, IEquatable<GameObject>
+{
+    public readonly IntPtr Pointer;
+
+    public GameObject(IntPtr pointer) => Pointer = pointer;
+
+    IntPtr IGameObject.Pointer => Pointer;
+
+    public bool IsNull => Pointer == IntPtr.Zero;
+
+    public string ClassName => GameInterop.ClassNameOf(Pointer);
+
+    public bool Equals(GameObject other) => Pointer == other.Pointer;
+
+    public override bool Equals(object? obj) => obj is GameObject o && Equals(o);
+
+    public override int GetHashCode() => Pointer.GetHashCode();
+
+    public static bool operator ==(GameObject a, GameObject b) => a.Pointer == b.Pointer;
+
+    public static bool operator !=(GameObject a, GameObject b) => a.Pointer != b.Pointer;
+
+    public override string ToString() => IsNull ? "null" : $"{ClassName}@{Pointer:x}";
+}
+
+public readonly unsafe struct GameString : IGameObject
+{
+    public readonly IntPtr Pointer;
+
+    public GameString(IntPtr pointer) => Pointer = pointer;
+
+    IntPtr IGameObject.Pointer => Pointer;
+
+    public bool IsNull => Pointer == IntPtr.Zero;
+
+    public int Length => Pointer == IntPtr.Zero ? 0 : *(int*)(Pointer + GameLayout.Header);
+
+    public override string? ToString() => Read(Pointer);
+
+    public static string? Read(IntPtr str)
+    {
+        if (str == IntPtr.Zero) return null;
+        return new string((char*)(str + GameLayout.StringData), 0, *(int*)(str + GameLayout.Header));
+    }
+
+    public static IntPtr New(string? value)
+    {
+        if (value == null) return IntPtr.Zero;
+        fixed (char* chars = value) return Host.Native()->NewString(chars, value.Length);
+    }
+
+    public static implicit operator string?(GameString s) => Read(s.Pointer);
+
+    public static implicit operator GameString(string? value) => From(value);
+
+    public static GameString From(string? value) => new GameString(New(value));
+}
+
+[CollectionBuilder(typeof(GameArrayBuilder), nameof(GameArrayBuilder.Create))]
+public readonly unsafe struct GameArray<T> : IGameObject, System.Collections.Generic.IEnumerable<T> where T : unmanaged
+{
+    System.Collections.Generic.IEnumerator<T> System.Collections.Generic.IEnumerable<T>.GetEnumerator() => ((System.Collections.Generic.IEnumerable<T>)(T[])this).GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => ((T[])this).GetEnumerator();
+
+    public readonly IntPtr Pointer;
+
+    public GameArray(IntPtr pointer) => Pointer = pointer;
+
+    public static GameArray<T> New(GameClass element, int length) => new(Host.Native()->NewArray(element.Handle, length));
+
+    public GameArray<T> Resized(int length) => new(Host.Native()->ResizeArray(Pointer, length));
+
+    IntPtr IGameObject.Pointer => Pointer;
+
+    public bool IsNull => Pointer == IntPtr.Zero;
+
+    public int Length => (int)*(nuint*)(Pointer + GameLayout.ArrayLength);
+
+    public ref T this[int index]
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get
+        {
+            if ((uint)index >= (uint)*(nuint*)(Pointer + GameLayout.ArrayLength)) ThrowIndex(index);
+            return ref *(T*)(Pointer + GameLayout.ArrayData + (nint)index * sizeof(T));
+        }
+    }
+
+    public Span<T> AsSpan() => new Span<T>((void*)(Pointer + GameLayout.ArrayData), Length);
+
+    public static implicit operator T[](GameArray<T> array) => array.IsNull ? Array.Empty<T>() : array.AsSpan().ToArray();
+
+    public static implicit operator GameArray<T>(T[] values) => GameArrayBuilder.Create<T>(values);
+
+    public Span<T>.Enumerator GetEnumerator() => AsSpan().GetEnumerator();
+
+    static void ThrowIndex(int index) => throw new IndexOutOfRangeException($"index {index} out of the game array");
+}
+
+public static class GameArrayBuilder
+{
+    public static GameArray<T> Create<T>(ReadOnlySpan<T> items) where T : unmanaged
+    {
+        GameArray<T> array = GameArray<T>.New(ElementClass(typeof(T)), items.Length);
+        items.CopyTo(array.AsSpan());
+        return array;
+    }
+
+    static GameClass ElementClass(Type type) => Type.GetTypeCode(type) switch
+    {
+        TypeCode.Boolean => new GameClass("System", "Boolean"),
+        TypeCode.Byte => new GameClass("System", "Byte"),
+        TypeCode.SByte => new GameClass("System", "SByte"),
+        TypeCode.Int16 => new GameClass("System", "Int16"),
+        TypeCode.UInt16 => new GameClass("System", "UInt16"),
+        TypeCode.Int32 => new GameClass("System", "Int32"),
+        TypeCode.UInt32 => new GameClass("System", "UInt32"),
+        TypeCode.Int64 => new GameClass("System", "Int64"),
+        TypeCode.UInt64 => new GameClass("System", "UInt64"),
+        TypeCode.Single => new GameClass("System", "Single"),
+        TypeCode.Double => new GameClass("System", "Double"),
+        TypeCode.Char => new GameClass("System", "Char"),
+        _ => type.GetField("Class", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is GameClass cls ? cls : type.IsValueType && type.Namespace != null ? new GameClass(type.Namespace, type.Name) : throw new NotSupportedException($"a collection expression can only make a game array of numbers, bools or game structs, not {type.Name}"),
+    };
+}
+
+public readonly unsafe struct GameArray2D<T> : IGameObject where T : unmanaged
+{
+    public readonly IntPtr Pointer;
+
+    public GameArray2D(IntPtr pointer) => Pointer = pointer;
+
+    IntPtr IGameObject.Pointer => Pointer;
+
+    public bool IsNull => Pointer == IntPtr.Zero;
+
+    public int GetLength(int dimension) => (int)*(nuint*)(*(IntPtr*)(Pointer + GameLayout.Header) + dimension * 2 * IntPtr.Size);
+
+    public ref T this[int i, int j]
+    {
+        get
+        {
+            nuint* bounds = *(nuint**)(Pointer + GameLayout.Header);
+            int rows = (int)bounds[0], cols = (int)bounds[2];
+            if ((uint)i >= (uint)rows || (uint)j >= (uint)cols) throw new IndexOutOfRangeException($"index [{i}, {j}] out of the game array");
+            return ref *(T*)(Pointer + GameLayout.ArrayData + ((nint)i * cols + j) * sizeof(T));
+        }
+    }
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct GameNullable<T> where T : unmanaged
+{
+    bool hasValue;
+    T value;
+
+    public GameNullable(T value)
+    {
+        hasValue = true;
+        this.value = value;
+    }
+
+    public readonly bool HasValue => hasValue;
+
+    public readonly T Value => hasValue ? value : throw new InvalidOperationException("game nullable has no value");
+
+    public readonly T GetValueOrDefault(T fallback = default) => hasValue ? value : fallback;
+
+    public static implicit operator T?(GameNullable<T> v) => v.hasValue ? v.value : null;
+
+    public static implicit operator GameNullable<T>(T? v) => v.HasValue ? new GameNullable<T>(v.Value) : default;
+
+    public static implicit operator GameNullable<T>(T v) => new GameNullable<T>(v);
+
+    public override readonly string ToString() => hasValue ? value.ToString() ?? "" : "null";
+}
+
+public sealed unsafe class GameHandle : IDisposable
+{
+    uint handle;
+
+    public GameHandle(IntPtr obj) => handle = Host.Native()->GcHandleNew(obj, 0);
+
+    public IntPtr Target => handle == 0 ? IntPtr.Zero : Host.Native()->GcHandleTarget(handle);
+
+    public void Dispose()
+    {
+        if (handle != 0) Host.Native()->GcHandleFree(handle);
+        handle = 0;
+        GC.SuppressFinalize(this);
+    }
+
+    ~GameHandle()
+    {
+        if (handle != 0) Host.Native()->GcHandleFree(handle);
+    }
+}

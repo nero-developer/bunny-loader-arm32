@@ -1,0 +1,328 @@
+#include "il2cpp/Signature.h"
+#include "il2cpp/Api.h"
+#include "core/Log.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace bl::il2cpp {
+
+namespace {
+
+std::string trim(std::string_view s) {
+    size_t a = s.find_first_not_of(" \t\r\n");
+    if (a == std::string_view::npos) return {};
+    size_t b = s.find_last_not_of(" \t\r\n");
+    return std::string(s.substr(a, b - a + 1));
+}
+
+const char* keywordToClr(const std::string& kw) {
+    struct Pair { const char* cs; const char* clr; };
+    static const Pair kMap[] = {
+        {"void", "System.Void"},       {"bool", "System.Boolean"},
+        {"byte", "System.Byte"},       {"sbyte", "System.SByte"},
+        {"short", "System.Int16"},     {"ushort", "System.UInt16"},
+        {"int", "System.Int32"},       {"uint", "System.UInt32"},
+        {"long", "System.Int64"},      {"ulong", "System.UInt64"},
+        {"float", "System.Single"},    {"double", "System.Double"},
+        {"decimal", "System.Decimal"}, {"char", "System.Char"},
+        {"string", "System.String"},   {"object", "System.Object"},
+    };
+    for (const auto& p : kMap) {
+        if (kw == p.cs) return p.clr;
+    }
+    return nullptr;
+}
+
+std::vector<std::string> splitParams(std::string_view inner);
+
+struct Generic {
+    std::string base;
+    std::vector<std::string> args;
+    bool hasArgs = false;
+};
+
+Generic splitGeneric(const std::string& name) {
+    Generic g;
+    size_t open = std::string::npos;
+    for (size_t i = 0; i < name.size(); ++i) {
+        if (name[i] == '<' || (name[i] == '[' && i + 1 < name.size() && name[i + 1] != ']')) {
+            open = i;
+            break;
+        }
+    }
+    std::string base = open == std::string::npos ? name : name.substr(0, open);
+    size_t tick = base.find('`');
+    if (tick != std::string::npos) base.erase(tick);
+    g.base = base;
+    if (open != std::string::npos) {
+        size_t close = name.find_last_of(name[open] == '<' ? '>' : ']');
+        if (close != std::string::npos && close > open) {
+            g.args = splitParams(std::string_view(name).substr(open + 1, close - open - 1));
+            g.hasArgs = true;
+        }
+    }
+    return g;
+}
+
+bool nameEndsWith(std::string got, const std::string& want) {
+    for (char& c : got) if (c == '/' || c == '+') c = '.';
+    if (got == want) return true;
+    return got.size() > want.size() && got[got.size() - want.size() - 1] == '.' &&
+           got.compare(got.size() - want.size(), want.size(), want) == 0;
+}
+
+bool typeMatches(const std::string& want, const char* got);
+
+bool genericMatches(const std::string& want, const std::string& got) {
+    Generic g = splitGeneric(got);
+    if (!g.hasArgs) return false;
+    Generic w;
+    if (want.size() > 1 && want.back() == '?') {
+        w.base = "Nullable";
+        w.args = {want.substr(0, want.size() - 1)};
+        w.hasArgs = true;
+    } else {
+        w = splitGeneric(want);
+    }
+    if (w.base.empty() || !nameEndsWith(g.base, w.base)) return false;
+    if (!w.hasArgs) return true;
+    if (w.args.size() != g.args.size()) return false;
+    for (size_t i = 0; i < w.args.size(); ++i) {
+        if (!typeMatches(w.args[i], g.args[i].c_str())) return false;
+    }
+    return true;
+}
+
+bool typeMatches(const std::string& want, const char* got) {
+    if (want.empty() || !got) return true;
+    if (want == got) return true;
+
+    if (const char* clr = keywordToClr(want)) {
+        if (std::strcmp(clr, got) == 0) return true;
+    }
+
+    if (genericMatches(want, got)) return true;
+
+    std::string g(got);
+    if (nameEndsWith(g, want)) return true;
+
+    size_t end = want.size();
+    while (end > 0 && (want[end - 1] == '&' || want[end - 1] == ']' || want[end - 1] == '[')) {
+        --end;
+    }
+    if (end == want.size() || end == 0) return false;
+    const char* clr = keywordToClr(want.substr(0, end));
+    if (!clr) return false;
+    return (std::string(clr) + want.substr(end)) == got;
+}
+
+std::string typeName(const Il2CppType* t) {
+    if (!t) return {};
+    auto& a = api();
+    char* raw = a.type_get_name(t);
+    if (!raw) return {};
+    std::string s(raw);
+    a.il2cpp_free(raw);
+    return s;
+}
+
+std::vector<std::string> splitParams(std::string_view inner) {
+    std::vector<std::string> out;
+    int depth = 0;
+    size_t start = 0;
+    for (size_t i = 0; i <= inner.size(); ++i) {
+        if (i == inner.size() || (inner[i] == ',' && depth == 0)) {
+            std::string part = trim(inner.substr(start, i - start));
+            if (!part.empty()) out.push_back(part);
+            start = i + 1;
+        } else if (inner[i] == '<' || inner[i] == '[') {
+            ++depth;
+        } else if (inner[i] == '>' || inner[i] == ']') {
+            if (depth > 0) --depth;
+        }
+    }
+    return out;
+}
+
+struct ParamDecl {
+    std::string type;
+    std::string name;
+};
+
+ParamDecl paramOf(const std::string& decl) {
+    std::string d = decl;
+    size_t eq = d.find('=');
+    if (eq != std::string::npos) d = trim(d.substr(0, eq));
+
+    std::string suffix;
+    for (const char* kw : {"ref ", "out ", "in "}) {
+        const size_t n = std::strlen(kw);
+        if (d.compare(0, n, kw) == 0) {
+            d = trim(d.substr(n));
+            suffix = "&";
+            break;
+        }
+    }
+
+    size_t sp = d.find_last_of(" \t");
+    if (sp == std::string::npos) return {d + suffix, {}};
+    return {trim(d.substr(0, sp)) + suffix, trim(d.substr(sp + 1))};
+}
+
+std::string paramName(const MethodInfo* m, uint32_t i) {
+    auto& a = api();
+    const char* n = a.method_get_param_name ? a.method_get_param_name(m, i) : nullptr;
+    return n ? n : "";
+}
+
+bool namesMatch(const MethodInfo* m, const Signature& sig) {
+    if (!api().method_get_param_name) return true;
+    for (size_t i = 0; i < sig.paramNames.size(); ++i) {
+        if (sig.paramNames[i] != paramName(m, static_cast<uint32_t>(i))) return false;
+    }
+    return true;
+}
+
+std::string displayType(std::string t) {
+    std::string prefix, suffix;
+    if (!t.empty() && t.back() == '&') {
+        t.pop_back();
+        prefix = "ref ";
+    }
+    while (t.size() > 2 && t.compare(t.size() - 2, 2, "[]") == 0) {
+        suffix += "[]";
+        t.resize(t.size() - 2);
+    }
+    if (t.find_first_of("<[`") == std::string::npos) {
+        static const struct { const char* clr; const char* cs; } kMap[] = {
+            {"System.Void", "void"},       {"System.Boolean", "bool"},  {"System.Byte", "byte"},
+            {"System.SByte", "sbyte"},     {"System.Int16", "short"},   {"System.UInt16", "ushort"},
+            {"System.Int32", "int"},       {"System.UInt32", "uint"},   {"System.Int64", "long"},
+            {"System.UInt64", "ulong"},    {"System.Single", "float"},  {"System.Double", "double"},
+            {"System.Decimal", "decimal"}, {"System.Char", "char"},     {"System.String", "string"},
+            {"System.Object", "object"},
+        };
+        bool keyword = false;
+        for (const auto& k : kMap) {
+            if (t == k.clr) { t = k.cs; keyword = true; break; }
+        }
+        if (!keyword) {
+            const size_t slash = t.find('/');
+            const size_t dot = t.rfind('.', slash == std::string::npos ? std::string::npos : slash);
+            if (dot != std::string::npos) t.erase(0, dot + 1);
+            for (char& c : t) if (c == '/') c = '.';
+        }
+    }
+    return prefix + t + suffix;
+}
+
+}
+
+Signature parseSignature(std::string_view text) {
+    Signature sig;
+    size_t open = text.find('(');
+    size_t close = text.rfind(')');
+    if (open == std::string_view::npos || close == std::string_view::npos || close < open) {
+        return sig;
+    }
+
+    std::string head = trim(text.substr(0, open));
+    size_t sp = head.find_last_of(" \t");
+    if (sp == std::string::npos) {
+        sig.name = head;
+    } else {
+        sig.returnType = trim(head.substr(0, sp));
+        sig.name = trim(head.substr(sp + 1));
+    }
+    if (sig.name.empty()) return sig;
+
+    for (const auto& p : splitParams(text.substr(open + 1, close - open - 1))) {
+        ParamDecl d = paramOf(p);
+        sig.paramTypes.push_back(std::move(d.type));
+        sig.paramNames.push_back(std::move(d.name));
+    }
+    sig.valid = true;
+    return sig;
+}
+
+const MethodInfo* findMethodBySignature(Il2CppClass* cls, const Signature& sig,
+                                        bool* ambiguous, const MethodInfo** nameMismatch) {
+    if (ambiguous) *ambiguous = false;
+    if (nameMismatch) *nameMismatch = nullptr;
+    if (!cls || !sig.valid) return nullptr;
+    auto& a = api();
+
+    const MethodInfo* found = nullptr;
+    const MethodInfo* almost = nullptr;
+    for (Il2CppClass* c = cls; c; c = a.class_get_parent(c)) {
+        void* iter = nullptr;
+        while (const MethodInfo* m = a.class_get_methods(c, &iter)) {
+            if (sig.name != a.method_get_name(m)) continue;
+            if (a.method_get_param_count(m) != sig.paramTypes.size()) continue;
+            if (!typeMatches(sig.returnType, typeName(a.method_get_return_type(m)).c_str())) {
+                continue;
+            }
+            bool ok = true;
+            for (size_t i = 0; i < sig.paramTypes.size(); ++i) {
+                if (!typeMatches(sig.paramTypes[i], typeName(a.method_get_param(m, i)).c_str())) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (!ok) continue;
+            if (!namesMatch(m, sig)) {
+                if (!almost) almost = m;
+                continue;
+            }
+            if (found && found != m) {
+                if (ambiguous) *ambiguous = true;
+                return nullptr;
+            }
+            found = m;
+        }
+        if (found) break;
+    }
+    if (!found && almost) {
+        if (nameMismatch) {
+            *nameMismatch = almost;
+        } else {
+            BL_WARN("assinatura '%s': %s", sig.name.c_str(), explainParamNames(almost, sig).c_str());
+        }
+    }
+    return found;
+}
+
+std::string explainParamNames(const MethodInfo* m, const Signature& sig) {
+    std::string out;
+    for (size_t i = 0; i < sig.paramNames.size(); ++i) {
+        const std::string real = paramName(m, static_cast<uint32_t>(i));
+        const std::string& wrote = sig.paramNames[i];
+        if (wrote == real) continue;
+        if (!out.empty()) out += "; ";
+        out += "parameter " + std::to_string(i + 1);
+        out += wrote.empty() ? " has no name (it is '" + real + "')"
+                             : " is named '" + real + "', not '" + wrote + "'";
+    }
+    return out + ". No jogo: " + describeMethod(m);
+}
+
+std::string describeMethod(const MethodInfo* m) {
+    if (!m) return "(null)";
+    auto& a = api();
+    std::string s = displayType(typeName(a.method_get_return_type(m)));
+    s += " ";
+    s += a.method_get_name(m);
+    s += "(";
+    uint32_t n = a.method_get_param_count(m);
+    for (uint32_t i = 0; i < n; ++i) {
+        if (i) s += ", ";
+        s += displayType(typeName(a.method_get_param(m, i)));
+        const std::string pn = paramName(m, i);
+        if (!pn.empty()) s += " " + pn;
+    }
+    s += ")";
+    return s;
+}
+
+}

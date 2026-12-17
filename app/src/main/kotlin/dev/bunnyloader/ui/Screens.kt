@@ -965,7 +965,7 @@ fun ConfigTab(shell: Shell) {
                         Setting("ARM32 Sodium", tr("SodiumRestartInfo"), active) {
                             active = it
                             options.edit().putBoolean("sodium", it).apply()
-                            Toast.makeText(ctx, tr("SodiumRestart"), Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(ctx, tr("SodiumRestart"), android.widget.Toast.LENGTH_SHORT).show()
                         }
                     },
                 )
@@ -1424,4 +1424,5 @@ private fun SubpackDialog(
         }
     }
 }
+
 

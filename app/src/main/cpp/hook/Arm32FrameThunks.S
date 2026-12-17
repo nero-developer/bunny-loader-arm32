@@ -53,8 +53,12 @@ bl_arm32_probe_vfpd32:
     ldr r1, [sp, #324]
     sub r1, r1, r2
     lsr r1, r1, #4
+    vmrs r2, fpscr
+    str r2, [sp, #324]
     bl blArm32FrameDispatch
-    str r0, [sp, #320]
+    str r0, [sp, #328]
+    ldr r2, [sp, #324]
+    vmsr fpscr, r2
 
     ldr r12, [sp, #312]
     msr APSR_nzcvqg, r12
@@ -76,9 +80,8 @@ bl_arm32_probe_vfpd32:
     ldr r12, [sp, #48]
     ldr lr, [sp, #52]
 
-    ldr r12, [sp, #320]
-    add sp, sp, #336
-    bx r12
+    add sp, sp, #328
+    ldr pc, [sp], #8
 .endm
 
 .global bl_arm32_frame_thunks

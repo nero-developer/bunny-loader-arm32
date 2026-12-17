@@ -97,32 +97,32 @@ void checkDead(Il2CppObject* npc, const MethodInfo* method) {
 void* arm32ScalingStage(Arm32RegisterFrame* frame, void*) {
     auto* npc = reinterpret_cast<Il2CppObject*>(frame->general[4]);
     auto callback = g_callback.load(std::memory_order_acquire);
-    if (!callback || !wants(npc, Scaling)) return nullptr;
+    if (!callback || !wants(npc, Scaling)) return g_arm32ScalingOriginal;
     struct Args { int32_t players; float balance, bossAdjustment; } args;
     args.players = static_cast<int32_t>(frame->general[11]);
     std::memcpy(&args.balance, frame->vectors[9], sizeof(float));
     args.bossAdjustment = 1.f;
     callback(5, npc, &args);
-    return nullptr;
+    return g_arm32ScalingOriginal;
 }
 
 void* arm32RegenStage(Arm32RegisterFrame* frame, void*) {
     auto* npc = reinterpret_cast<Il2CppObject*>(frame->general[4]);
     auto callback = g_callback.load(std::memory_order_acquire);
     if (!callback || g_regenDepth.load(std::memory_order_relaxed) == 0 ||
-        !t_regen || t_regen->npc != npc || !wants(npc, Regen)) return nullptr;
+        !t_regen || t_regen->npc != npc || !wants(npc, Regen)) return g_arm32RegenOriginal;
 
     auto* damage = reinterpret_cast<int32_t*>(frame->stackPointer + 0x5c);
     if (t_regen->processed) {
         *damage = t_regen->damage;
-        return nullptr;
+        return g_arm32RegenOriginal;
     }
     const int32_t expected = *damage;
     t_regen->damage = expected == 0 ? -1 : expected;
     callback(4, npc, &t_regen->damage);
     t_regen->processed = true;
     *damage = t_regen->damage;
-    return nullptr;
+    return g_arm32RegenOriginal;
 }
 #endif
 
@@ -257,13 +257,15 @@ struct Arm32CancelContext {
     void** original;
     uint32_t event;
     void* returnAddress;
+    unsigned npcRegister;
 };
 
-Arm32CancelContext g_arm32ActiveContext{&g_blNpcActiveOriginal, Active, nullptr};
+Arm32CancelContext g_arm32ActiveContext{&g_blNpcActiveOriginal, Active, nullptr, 11};
+Arm32CancelContext g_arm32DeadContext{&g_blNpcDeadOriginal, Dead, nullptr, 7};
 
 void* arm32CancelStage(Arm32RegisterFrame* frame, void* opaque) {
     auto* context = static_cast<Arm32CancelContext*>(opaque);
-    auto* npc = reinterpret_cast<Il2CppObject*>(frame->general[11]);
+    auto* npc = reinterpret_cast<Il2CppObject*>(frame->general[context->npcRegister]);
     auto callback = g_callback.load(std::memory_order_acquire);
     if (callback && wants(npc, context->event) && !callback(context->event == Active ? 3 : 7, npc, nullptr))
         return context->returnAddress;
@@ -362,8 +364,11 @@ bool setNpcEvents(int32_t type, uint32_t events, NpcEventCallback callback) {
             return false;
         }
     }
-    if ((missing & Dead) && !entry("void checkDead()", reinterpret_cast<void*>(checkDead),
-        reinterpret_cast<void**>(&g_checkDead))) return false;
+    if ((missing & Dead) && !arm32CancellingStage("void checkDead()", 0x9e8,
+        {0xe590005c, 0xe3a01001, 0xe5c01068, 0xe5d701f4}, 0x12c,
+        {0xe28dd040, 0xecbd8b0a, 0xe28dd004, 0xe8bd8ff0}, &g_arm32DeadContext) &&
+        !entry("void checkDead()", reinterpret_cast<void*>(checkDead), reinterpret_cast<void**>(&g_checkDead)))
+        return false;
 #else
     if ((missing & Active) && !cancellingStage("void CheckActive()", 0xac,
         {0xf000ecf6, 0xf9454ed6, 0xb000ecba, 0xb9416679}, 0x6f4,

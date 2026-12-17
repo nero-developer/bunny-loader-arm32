@@ -261,11 +261,11 @@ int g_arm32ClockStageId = -1;
 int g_arm32ClockState = 0;
 
 void* arm32UpdateStage(Arm32RegisterFrame*, void* opaque) {
-    auto* context = static_cast<Arm32SystemContext*>(opaque);
+    auto* stage = static_cast<Arm32UpdateStage*>(opaque);
     if (auto callback = g_arm32SystemCallback.load(std::memory_order_acquire)) {
-        callback(context->index, nullptr);
+        callback(stage->context.index, nullptr);
     }
-    return nullptr;
+    return stage->original;
 }
 
 void* arm32ClockAdvanceStage(Arm32RegisterFrame* frame, void* context) {
@@ -307,7 +307,7 @@ bool installArm32UpdateStage(int32_t index) {
         return false;
     }
 
-    const int stageId = bl::hook::registerArm32FrameStage(arm32UpdateStage, &stage->context);
+    const int stageId = bl::hook::registerArm32FrameStage(arm32UpdateStage, stage);
     void* thunk = stageId < 0 ? nullptr : bl::hook::arm32FrameThunk(stageId);
     if (!thunk || !bl::hook::install(code + stage->offset, thunk, &stage->original)) {
         BL_ERROR("system stage %d: cannot install the ARM32 hook", index);

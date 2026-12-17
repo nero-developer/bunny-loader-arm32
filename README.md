@@ -14,6 +14,7 @@ Based on <a href="https://github.com/JonataOliveiraa/Bunny-Loader">Bunny Loader<
   <a href="#compatibility">Compatibility</a> ·
   <a href="#build-locally">Build locally</a> ·
   <a href="docs/resource-packs-steam-subpacks.md">Steam Workshop</a> ·
+  <a href="docs/armv7-hook-coverage.md">Hook coverage</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://github.com/nero-developer/bunny-loader-arm32/releases">Releases</a>
 </p>

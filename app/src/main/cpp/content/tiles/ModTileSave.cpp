@@ -279,7 +279,6 @@ SaveTilesFn g_origSave = nullptr;
 constexpr size_t kLoadStaticsAt = 0x104;
 constexpr uint32_t kLoadStatics = 0xF9405D08;
 constexpr uint32_t kMovFromX27 = 0xAA1B03E8;
-constexpr size_t kClassStaticFields = 0xB8;
 constexpr size_t kStaticsSize = 0xF0;
 constexpr size_t kDefaultDefinitions = 200000;
 
@@ -338,7 +337,7 @@ namespace bl::runtime {
 namespace {
 
 uint8_t* realStatics() {
-    return *reinterpret_cast<uint8_t**>(reinterpret_cast<char*>(g_view.tileData) + kClassStaticFields);
+    return il2cpp::classStatics(g_view.tileData);
 }
 
 void* statsForSave(bool withModTiles, bool withModWalls, size_t cells) {

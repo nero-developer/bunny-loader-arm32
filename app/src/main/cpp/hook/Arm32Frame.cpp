@@ -135,6 +135,7 @@ extern "C" void* blArm32FrameDispatch(Arm32RegisterFrame* frame, std::uint32_t i
         return nullptr;
     }
 
+    frame->target = nullptr;
     void* target = stage(
         frame,
         g_arm32FrameStages[id].context.load(std::memory_order_relaxed));

@@ -570,7 +570,6 @@ void* nativeFindField(void* cls, const char* name) {
     return il2cpp::findField(static_cast<Il2CppClass*>(cls), name);
 }
 
-constexpr size_t kClassStaticFields = 0xB8;
 constexpr uint32_t kFieldAttributeStatic = 0x10;
 constexpr uint32_t kFieldAttributeLiteral = 0x40;
 constexpr size_t kThreadStaticOffset = static_cast<size_t>(-1);
@@ -582,16 +581,7 @@ void* staticAddressOf(FieldInfo* f) {
     if (a.runtime_class_init) a.runtime_class_init(owner);
     const size_t offset = a.field_get_offset(f);
     if (offset == kThreadStaticOffset) return nullptr;
-    uint8_t* statics = nullptr;
-    if (a.class_get_static_field_data) {
-        statics = static_cast<uint8_t*>(a.class_get_static_field_data(owner));
-    } else {
-#if defined(__arm__) && !defined(__aarch64__)
-        return nullptr;
-#else
-        statics = *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(owner) + kClassStaticFields);
-#endif
-    }
+    uint8_t* statics = il2cpp::classStatics(owner);
     return statics ? statics + offset : nullptr;
 }
 
@@ -607,7 +597,7 @@ bool staticFastPathOk() {
         il2cpp::api().field_static_get_value(f, &expected);
         void* at = staticAddressOf(f);
         const bool same = expected && at && *static_cast<void**>(at) == expected;
-        if (!same) BL_WARN("dotnet: Il2CppClass::static_fields is not at 0x%zx; static fields use the slow path", kClassStaticFields);
+        if (!same) BL_WARN("dotnet: Il2CppClass::static_fields is not at 0x%zx; static fields use the slow path", il2cpp::kClassStaticFields);
         return same;
     }();
     return ok;

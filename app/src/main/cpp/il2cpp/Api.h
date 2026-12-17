@@ -84,6 +84,14 @@ struct Api {
 
 Api& api();
 
+inline constexpr size_t kClassStaticFields = 23 * sizeof(void*);
+
+inline uint8_t* classStatics(Il2CppClass* cls) {
+    if (!cls) return nullptr;
+    if (auto read = api().class_get_static_field_data) return static_cast<uint8_t*>(read(cls));
+    return *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(cls) + kClassStaticFields);
+}
+
 inline void* methodPointer(const MethodInfo* m) {
     return *reinterpret_cast<void* const*>(m);
 }

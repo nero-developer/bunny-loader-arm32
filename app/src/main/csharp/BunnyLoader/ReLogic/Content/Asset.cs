@@ -25,7 +25,7 @@ public sealed unsafe class Asset<T> where T : struct, IGameObject
         asset = gameAsset;
     }
 
-    internal IntPtr GameAsset => asset;
+    internal IntPtr GameAsset => ownedHandle?.Target ?? asset;
 
     internal IntPtr Pointer => directTexture != IntPtr.Zero ? IntPtr.Zero : Volatile.Read(ref asset);
 
@@ -95,6 +95,36 @@ public sealed unsafe class Asset<T> where T : struct, IGameObject
             return ForGameAsset(gameAsset, NameOf(gameAsset));
         }
         return new Asset<T>("?", IntPtr.Zero) { directTexture = texture, asset = (IntPtr)1 };
+    }
+
+    GameHandle? ownedHandle;
+
+    internal static Asset<T> Holding(Asset<T> template, T value, string name)
+    {
+        IntPtr source = ToGame(template);
+        if (source == IntPtr.Zero || value.Pointer == IntPtr.Zero)
+            throw new InvalidOperationException($"asset {name}: missing template or texture");
+        IntPtr klass = *(IntPtr*)source;
+        IntPtr gameAsset = Host.Native()->NewObject(klass);
+        if (gameAsset == IntPtr.Zero) throw new OutOfMemoryException($"asset {name}: the game could not allocate an asset");
+        var pin = new GameHandle(gameAsset);
+        *(IntPtr*)(gameAsset + FieldOf(klass, "Value")) = value.Pointer;
+        *(int*)(gameAsset + FieldOf(klass, "<State>k__BackingField")) = (int)AssetState.Loaded;
+        *(IntPtr*)(gameAsset + FieldOf(klass, "<Name>k__BackingField")) = GameString.New(name);
+        var result = ForGameAsset(gameAsset, name);
+        result.ownedHandle = pin;
+        return result;
+    }
+
+    static int FieldOf(IntPtr klass, string field)
+    {
+        byte* name = Host.Utf8(field);
+        try
+        {
+            int offset = Host.Native()->FieldOffset(klass, name);
+            return offset > 0 ? offset : throw new MissingFieldException($"Asset<{typeof(T).Name}>: the game's asset has no {field} field");
+        }
+        finally { Host.FreeUtf8(name); }
     }
 
     static string NameOf(IntPtr gameAsset)

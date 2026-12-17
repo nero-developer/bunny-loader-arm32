@@ -12,7 +12,6 @@ namespace bl::runtime {
 
 namespace {
 
-constexpr size_t kClassStaticFields = 0xB8;
 constexpr size_t kNoOffset = static_cast<size_t>(-1);
 
 struct Fields {
@@ -91,7 +90,7 @@ const Fields& fields() {
 }
 
 uint8_t* staticsOf(Il2CppClass* cls) {
-    return *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(cls) + kClassStaticFields);
+    return il2cpp::classStatics(cls);
 }
 
 template <typename T>
@@ -172,7 +171,7 @@ void verify(const Fields& f, const TileArrays& slow, Il2CppObject* world) {
     }
     int expected = 0;
     if (g_fast.compare_exchange_strong(expected, same ? 1 : -1, std::memory_order_acq_rel) && !same)
-        BL_WARN("tiles: TileData statics are not at Il2CppClass+0x%zx; tile reads use the slow path", kClassStaticFields);
+        BL_WARN("tiles: TileData statics are not at Il2CppClass+0x%zx; tile reads use the slow path", il2cpp::kClassStaticFields);
 }
 
 bool readTable(FieldInfo* info, size_t at, TileTable* out) {

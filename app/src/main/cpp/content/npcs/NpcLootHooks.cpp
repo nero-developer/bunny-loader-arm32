@@ -52,31 +52,69 @@ void loot(Il2CppObject* npc, const MethodInfo* method) {
     if (callback && (flags & 2u)) callback(1, npc, nullptr);
 }
 
-void* arm32NpcBossLootStage(Arm32RegisterFrame* frame, void* opaque) {
-    if ((g_arm32LootEvents.load(std::memory_order_acquire) & 4u) == 0) return nullptr;
+std::atomic<bool> lootStagesReady{false};
+
+void* arm32LootStage(Arm32RegisterFrame* frame, void* context) {
+    auto* original = static_cast<void**>(context);
+    if (!lootStagesReady.load(std::memory_order_acquire)) return *original;
+    const auto flags = g_arm32LootEvents.load(std::memory_order_acquire);
     auto callback = g_callback.load(std::memory_order_acquire);
-    if (!callback) return nullptr;
+    if (!callback) return *original;
+    auto* npc = reinterpret_cast<Il2CppObject*>(frame->general[8]);
+    if (original == &g_blNpcLootPreOriginal) {
+        if ((flags & 1u) && !callback(0, npc, nullptr)) return g_return;
+    } else if (flags & 2u) {
+        callback(1, npc, nullptr);
+    }
+    return *original;
+}
+
+bool installLootStages(const MethodInfo* method) {
+    auto* code = static_cast<uint8_t*>(il2cpp::methodPointer(method));
+    constexpr size_t pre = 0x3a8, kill = 0x490, finish = 0x5fc;
+    constexpr uint32_t before[] = {0xe5960000, 0xe5901074, 0xe3510000, 0x1a000001};
+    constexpr uint32_t after[] = {0xe1a00008, 0xe1a0100a, 0xeb000b84, 0xe3a00000};
+    constexpr uint32_t epilogue[] = {0xe28dd008, 0xecbd8b02, 0xe28dd004, 0xe8bd8ff0};
+    if (!code || std::memcmp(code + pre, before, sizeof(before)) ||
+        std::memcmp(code + kill, after, sizeof(after)) ||
+        std::memcmp(code + finish, epilogue, sizeof(epilogue))) return false;
+    auto install = [code](size_t offset, void** original) {
+        int id = hook::registerArm32FrameStage(arm32LootStage, original);
+        void* thunk = id < 0 ? nullptr : hook::arm32FrameThunk(id);
+        return thunk && hook::install(code + offset, thunk, original);
+    };
+    g_return = code + finish;
+    if (!install(pre, &g_blNpcLootPreOriginal) || !install(kill, &g_blNpcLootKillOriginal))
+        return false;
+    lootStagesReady.store(true, std::memory_order_release);
+    return true;
+}
+
+void* arm32NpcBossLootStage(Arm32RegisterFrame* frame, void* opaque) {
+    if ((g_arm32LootEvents.load(std::memory_order_acquire) & 4u) == 0) return g_arm32NpcBossOriginal;
+    auto callback = g_callback.load(std::memory_order_acquire);
+    if (!callback) return g_arm32NpcBossOriginal;
 
     auto* stack = reinterpret_cast<int32_t*>(frame->stackPointer);
     int32_t args[]{stack[0], stack[1], -1};
     const bool modified = callback(2,
         reinterpret_cast<Il2CppObject*>(frame->general[11]), args) != 0;
     t_hearts.push_back(modified ? args[2] : -1);
-    if (!modified) return nullptr;
+    if (!modified) return g_arm32NpcBossOriginal;
 
     stack[0] = args[0];
     stack[1] = args[1];
     if (args[0] <= 0 || args[1] <= 0) {
         return static_cast<Arm32NpcBossContext*>(opaque)->skipPotion;
     }
-    return nullptr;
+    return g_arm32NpcBossOriginal;
 }
 
 void* arm32NpcBossHeartsStage(Arm32RegisterFrame* frame, void*) {
     const int32_t hearts = t_hearts.empty() ? -1 : t_hearts.back();
     if (!t_hearts.empty()) t_hearts.pop_back();
     if (hearts >= 0) frame->general[4] = static_cast<uint32_t>(hearts);
-    return nullptr;
+    return g_arm32NpcHeartsOriginal;
 }
 #endif
 
@@ -177,13 +215,15 @@ bool installNpcLootHooks(uint32_t flags, NpcLootCallback callback) {
             !stage(npc, "void DoDeathEvents_DropBossPotionsAndHearts()", 0x180, {0xf9400340, 0xb940e008, 0x35000068, 0x97d0f2fc}, reinterpret_cast<void*>(blNpcLootHeartsBridge), &g_blNpcLootHeartsOriginal)) return false;
     }
 #elif defined(__arm__)
-    if ((missing & 3u) && !originalLoot) {
+    if ((missing & 3u) && !originalLoot && !lootStagesReady.load(std::memory_order_acquire)) {
         const MethodInfo* method = il2cpp::findMethodBySignature(
             npc, il2cpp::parseSignature("void NPCLoot()"));
-        if (!method || !hook::install(method, reinterpret_cast<void*>(loot),
-                reinterpret_cast<void**>(&originalLoot))) {
-            BL_ERROR("NPC loot: cannot install ARM32 NPCLoot");
-            return false;
+        if (!method) return false;
+        static const bool installed = installLootStages(method);
+        if (!installed) {
+            BL_WARN("NPC loot: using ARM32 method callbacks instead of internal loot stages");
+            if (!hook::install(method, reinterpret_cast<void*>(loot), reinterpret_cast<void**>(&originalLoot)))
+                return false;
         }
     }
     if (missing & 4) {
@@ -200,9 +240,12 @@ bool installNpcLootHooks(uint32_t flags, NpcLootCallback callback) {
             0xe3540001, 0xba00003c, 0xe3a0a001, 0xea00001a
         };
         constexpr uint32_t heartsCountExpected = 0xe2804005;
+        constexpr size_t stageOffset = 0x228;
+        constexpr uint32_t stageExpected[] = {0xe58d5010, 0xe58d5014, 0xe58d5018, 0xe58d501c};
         constexpr size_t potionOffset = 0x244;
         constexpr size_t heartsOffset = 0x294;
-        if (!code || std::memcmp(code + potionOffset, potionExpected.data(),
+        if (!code || std::memcmp(code + stageOffset, stageExpected, sizeof(stageExpected)) != 0 ||
+            std::memcmp(code + potionOffset, potionExpected.data(),
                 sizeof(potionExpected)) != 0 ||
             std::memcmp(code + potionOffset - 0x2c, potionArgsExpected.data(),
                 sizeof(potionArgsExpected)) != 0 ||
@@ -223,7 +266,7 @@ bool installNpcLootHooks(uint32_t flags, NpcLootCallback callback) {
             void* thunk = g_arm32NpcBossStageId < 0
                 ? nullptr : hook::arm32FrameThunk(g_arm32NpcBossStageId);
             if (!thunk ||
-                !hook::install(code + potionOffset, thunk, &g_arm32NpcBossOriginal)) {
+                !hook::install(code + stageOffset, thunk, &g_arm32NpcBossOriginal)) {
                 BL_ERROR("NPC loot: cannot install the ARM32 BossLoot potion stage");
                 return false;
             }

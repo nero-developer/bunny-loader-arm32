@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### NPC dialogue, death and callback returns
+
+- Adapted the upstream SetTalkNPC and HappinessClicked hooks for town portraits, localized mood and housing text. Portraits reuse cached images and fall back to the original head for oversized textures.
+- Moved CheckDead, PreKill and OnKill to guarded ARMv7 stages. Whole-method callbacks remain available if the layout differs. Boss potion cancellation now resumes after the call, outside the hook entry.
+- Preserved r12 and FPSCR across ARM32 callbacks. World updates, NPC regeneration, scaling and boss drops now return an explicit continuation.
+- Used the IL2CPP static data accessor and pointer-sized class layout for managed field and tile access.
+
 ### Town NPCs and drawing
 
 - Added ARMv7 stages for throwing, shooting, magic and melee inside AI_007_TownEntities. The adapter calls TownNPCAttackStrength and TownNPCAttackCooldown after damage calculation and before the game updates its attack timers. Both the base cooldown and random extra cooldown are passed by reference.
@@ -15,7 +22,7 @@
 
 The native stages target the local ARMv7 game library. The loader compares the expected instruction sequences before installing each stage group. These checks can reject a different game build. The managed fallbacks remain available for town attacks, NPC drawing and item drawing. They cannot reproduce all native timing changes, and some sprite and icon parameters are approximations. The inline color change is skipped if the expected sequence is absent.
 
-The NPC event mask covers AI, frame selection, effect reset, activity, regeneration, scaling, defaults and death. The system stage dispatcher accepts the player, NPC and item begin/end stages, gore end, transform and clock advance. This describes source coverage only. Loot event ordering can still differ from ARM64. This revision has not been compiled or run on a device.
+The NPC event mask covers AI, frame selection, effect reset, activity, regeneration, scaling, defaults and death. The system stage dispatcher accepts the player, NPC and item begin/end stages, gore end, transform and clock advance. This describes source coverage only. Loot ordering can still differ from ARM64 on the whole-method fallback. This revision has not been compiled or run on a device.
 
 ### Earlier port work
 

@@ -1,6 +1,7 @@
 #include "content/npcs/NpcTownHooks.h"
 #include "core/Log.h"
 #include "hook/Arm64Frame.h"
+#include "hook/Arm32Frame.h"
 #include "hook/HookManager.h"
 #include "il2cpp/Resolver.h"
 #include "il2cpp/Signature.h"
@@ -87,7 +88,14 @@ void ai(void* npc, const MethodInfo* method) {
 Float2 randomVector(void* random, float min, float max, const MethodInfo* method) {
     auto caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
     auto code = reinterpret_cast<uintptr_t>(g_aiCode);
+#if defined(__arm__)
+    if (caller == code + 0xe990 && t_scope && t_scope->mode == 0 && std::isfinite(t_scope->args.random)) {
+        max = t_scope->args.random;
+        min = -max;
+    }
+#else
     if ((caller == code + 0x6d94 || caller == code + 0xaf38 || caller == code + 0xb868) && t_scope) { max = t_scope->args.random; min = -max; }
+#endif
     return g_random(random, min, max, method);
 }
 
@@ -97,7 +105,12 @@ void light(Float2 position, float r, float g, float b, const MethodInfo* method)
 }
 
 void* swing(void* npc, int32_t max, int32_t current, int32_t direction, int32_t width, int32_t height, const MethodInfo* method) {
-    if (__builtin_return_address(0) == static_cast<uint8_t*>(g_aiCode) + 0xbbec && t_scope && t_scope->npc == npc && t_scope->mode == 3) { width = t_scope->args.width; height = t_scope->args.height; }
+#if defined(__arm__)
+    constexpr size_t swingCaller = 0x113b4;
+#else
+    constexpr size_t swingCaller = 0xbbec;
+#endif
+    if (__builtin_return_address(0) == static_cast<uint8_t*>(g_aiCode) + swingCaller && t_scope && t_scope->npc == npc && t_scope->mode == 3) { width = t_scope->args.width; height = t_scope->args.height; }
     return g_swing(npc, max, current, direction, width, height, method);
 }
 
@@ -179,6 +192,179 @@ bool entry(Il2CppClass* cls, const char* signature, void* replacement, void** or
     return false;
 }
 
+#if defined(__arm__)
+struct TownStage {
+    size_t offset;
+    std::array<uint32_t, 4> expected;
+    void* original = nullptr;
+};
+
+TownStage townStages[] = {
+    {0xe474, {0xed951a05, 0xe5954134, 0xee210a00, 0xe58d0078}},
+    {0x104ac, {0xed951a05, 0xe5954134, 0xee210a00, 0xe58d0070}},
+    {0x100d0, {0xed961a05, 0xe5965134, 0xee210a00, 0xe58d006c}},
+    {0x112c0, {0xed951a05, 0xe5954134, 0xee210a00, 0xe58d0070}},
+    {0x11ed8, {0xe59d0084, 0xe59001d0, 0xe3700001, 0x59d00e0}},
+    {0x12914, {0xee1e2a10, 0xe3a00000, 0xee1f3a10, 0xe58d0004}},
+};
+
+float single(Arm32RegisterFrame* f, int index) {
+    float value;
+    std::memcpy(&value, f->vectors[index / 2] + (index % 2) * 4, 4);
+    return value;
+}
+
+void setSingle(Arm32RegisterFrame* f, int index, float value) {
+    if (std::isfinite(value))
+        std::memcpy(f->vectors[index / 2] + (index % 2) * 4, &value, 4);
+}
+
+void* townStage(Arm32RegisterFrame* f, void* context) {
+    auto* site = static_cast<TownStage*>(context);
+    const int mode = static_cast<int>(site - townStages);
+    auto callback = g_callback.load(std::memory_order_acquire);
+    auto* scope = t_scope;
+    if (!scope || !callback) return site->original;
+    auto& r = f->general;
+    auto slot = [f](int offset) -> int32_t& {
+        return *reinterpret_cast<int32_t*>(f->stackPointer + offset);
+    };
+    if (reinterpret_cast<void*>(slot(0x84)) != scope->npc) return site->original;
+    if (mode == 4) {
+        if (scope->mode == 3) {
+            slot(0xe4) -= scope->args.height - scope->args.width;
+            slot(0xec) = scope->args.height;
+        }
+        return site->original;
+    }
+    if (mode == 5) {
+        if (scope->mode == 2)
+            for (int reg : {28, 30, 24}) setSingle(f, reg, single(f, reg) * scope->args.aura);
+        return site->original;
+    }
+    AttackArgs a{};
+    a.damage = r[0];
+    a.aura = 1.f;
+    if (mode == 0) {
+        a.knockback = single(f, 28);
+        a.cooldown = r[9]; a.extra = r[10];
+        a.projectile = slot(0x7c); a.delay = static_cast<int>(single(f, 21));
+        a.speed = single(f, 30); a.gravity = single(f, 19);
+    } else if (mode == 1) {
+        a.knockback = single(f, 28);
+        a.cooldown = slot(0x7c); a.extra = r[11];
+        a.projectile = r[9]; a.delay = r[10];
+        a.speed = single(f, 17); a.gravity = -single(f, 21);
+        a.random = single(f, 19); a.inBetween = slot(0x78) != 0;
+    } else if (mode == 2) {
+        a.knockback = single(f, 17);
+        a.cooldown = slot(0x48); a.extra = slot(0x34);
+        a.projectile = slot(0x70); a.delay = r[4];
+        std::memcpy(&a.speed, &slot(0x7c), 4);
+        a.gravity = single(f, 25); a.random = single(f, 28);
+    } else {
+        a.knockback = single(f, 21);
+        a.cooldown = slot(0x7c); a.extra = slot(0x78);
+        a.width = a.height = r[6];
+    }
+    callback(mode, scope->npc, &a);
+    scope->mode = mode;
+    scope->args = a;
+    r[0] = a.damage;
+    if (mode == 0) {
+        setSingle(f, 28, a.knockback);
+        r[9] = a.cooldown; r[10] = a.extra;
+        slot(0x7c) = a.projectile; setSingle(f, 21, static_cast<float>(a.delay));
+        setSingle(f, 30, a.speed); setSingle(f, 19, a.gravity);
+    } else if (mode == 1) {
+        setSingle(f, 28, a.knockback);
+        slot(0x7c) = a.cooldown; r[11] = a.extra;
+        r[9] = a.projectile; r[10] = a.delay;
+        setSingle(f, 17, a.speed); setSingle(f, 21, -a.gravity);
+        setSingle(f, 19, a.random); slot(0x78) = a.inBetween != 0;
+    } else if (mode == 2) {
+        setSingle(f, 17, a.knockback);
+        slot(0x48) = a.cooldown; slot(0x34) = a.extra;
+        slot(0x70) = a.projectile; r[4] = a.delay;
+        if (std::isfinite(a.speed)) std::memcpy(&slot(0x7c), &a.speed, 4);
+        setSingle(f, 25, a.gravity); setSingle(f, 28, a.random);
+    } else {
+        setSingle(f, 21, a.knockback);
+        slot(0x7c) = a.cooldown; slot(0x78) = a.extra;
+        r[6] = a.width;
+    }
+    return site->original;
+}
+
+TownStage drawStages[] = {
+    {0x2f64, {0xeebd0ae8, 0xe5980000, 0xeef48a4f, 0xe59d70f4}},
+    {0x19f8, {0xe5970000, 0xe5901074, 0xe3510000, 0x1a000001}},
+};
+
+void* townDrawStage(Arm32RegisterFrame* f, void* context) {
+    auto* site = static_cast<TownStage*>(context);
+    auto callback = g_callback.load(std::memory_order_acquire);
+    auto* stack = reinterpret_cast<uint8_t*>(f->stackPointer);
+    void* npc = *reinterpret_cast<void**>(stack + 0x64);
+    if (!callback || !wants(npc, 2)) return site->original;
+    bool gun = site == drawStages;
+    auto& texture = *reinterpret_cast<void**>(stack + (gun ? 0xfc : 0xdc));
+    auto& frame = *reinterpret_cast<Rectangle*>(stack + (gun ? 0xe8 : 0xc8));
+    int scaleReg = gun ? 28 : 18;
+    DrawArgs args{texture, frame, single(f, scaleReg), static_cast<int32_t>(f->general[4]), {}};
+    if (!gun) std::memcpy(&args.offset, stack + 0x54, sizeof(Float2));
+    callback(gun ? 4 : 5, npc, &args);
+    if (args.texture && args.frame.width > 0 && args.frame.height > 0) {
+        texture = args.texture;
+        frame = args.frame;
+        setSingle(f, scaleReg, args.scale);
+        f->general[4] = args.size;
+        if (!gun && std::isfinite(args.offset.x) && std::isfinite(args.offset.y))
+            std::memcpy(stack + 0x54, &args.offset, sizeof(Float2));
+    }
+    return site->original;
+}
+
+template<size_t N>
+bool installStages(uint8_t* code, TownStage (&sites)[N], hook::Arm32FrameStage dispatch) {
+    if (!code) return false;
+    for (const auto& site : sites) {
+        if (std::memcmp(code + site.offset, site.expected.data(), sizeof(site.expected))) {
+            BL_ERROR("Town NPC hooks: unexpected ARM32 stage at +%zx", site.offset);
+            return false;
+        }
+    }
+    for (auto& site : sites) {
+        int id = hook::registerArm32FrameStage(dispatch, &site);
+        void* thunk = id < 0 ? nullptr : hook::arm32FrameThunk(id);
+        if (!thunk || !hook::install(code + site.offset, thunk, &site.original)) return false;
+    }
+    return true;
+}
+
+bool installDrawArm() {
+    auto* main = il2cpp::findClass({"Terraria", "Main", ""});
+    constexpr auto signature = "void DrawNPCExtras(NPC n, bool beforeDraw, float addHeight, float addY, Color npcColor, Vector2 halfSize, SpriteEffects npcSpriteEffect, Vector2 screenPosition)";
+    auto* method = main ? il2cpp::findMethodBySignature(main, il2cpp::parseSignature(signature)) : nullptr;
+    return method && installStages(static_cast<uint8_t*>(il2cpp::methodPointer(method)), drawStages, townDrawStage);
+}
+
+bool installTownArm() {
+    constexpr auto signature = "void AI_007_TownEntities()";
+    auto* method = il2cpp::findMethodBySignature(g_npc, il2cpp::parseSignature(signature));
+    auto* code = method ? static_cast<uint8_t*>(il2cpp::methodPointer(method)) : nullptr;
+    if (!code) return false;
+    auto* utils = il2cpp::findClass({"Terraria", "Utils", ""});
+    if (!utils || !installStages(code, townStages, townStage)) return false;
+    g_aiCode = code;
+    if (!entry(utils, "Vector2 RandomVector2(UnifiedRandom random, float min, float max)",
+               reinterpret_cast<void*>(randomVector), reinterpret_cast<void**>(&g_random))) return false;
+    if (!entry(g_npc, "Tuple<Vector2, float> GetSwingStats(int swingMax, int swingCurrent, int aimDir, int itemWidth, int itemHeight)",
+               reinterpret_cast<void*>(swing), reinterpret_cast<void**>(&g_swing))) return false;
+    return entry(g_npc, signature, reinterpret_cast<void*>(ai), reinterpret_cast<void**>(&g_ai));
+}
+#endif
+
 bool stage(Il2CppClass* cls, const char* signature, size_t offset, std::array<uint32_t, 4> expected, void* bridge, void** original) {
     auto* method = il2cpp::findMethodBySignature(cls, il2cpp::parseSignature(signature));
     auto* code = method ? static_cast<uint8_t*>(il2cpp::methodPointer(method)) : nullptr;
@@ -237,12 +423,6 @@ __attribute__((naked)) void blTownSwingDrawBridge() {
 namespace bl::runtime {
 bool installNpcTownHooks(int32_t type, uint32_t flags, NpcTownCallback callback) {
     if (!callback || (flags & ~7u) || type < -1 || type >= static_cast<int32_t>(g_types.size())) return false;
-#if defined(__arm__)
-    if (flags & ~4u) {
-        BL_ERROR("Town NPC hooks: requested attack/draw stages are not yet verified for ARM32 (mask 0x%x)", flags & ~4u);
-        return false;
-    }
-#endif
     std::lock_guard<std::mutex> lock(g_gate);
     if (g_failed) return false;
     if (!g_npc) {
@@ -251,6 +431,16 @@ bool installNpcTownHooks(int32_t type, uint32_t flags, NpcTownCallback callback)
         if (g_type < 0) return false;
     }
     uint32_t missing = flags & ~g_installed;
+#if defined(__arm__)
+    if (missing & 1) {
+        static const bool installed = installTownArm();
+        if (!installed) return false;
+    }
+    if (missing & 2) {
+        static const bool installed = installDrawArm();
+        if (!installed) return false;
+    }
+#endif
 #if defined(__aarch64__)
     if (missing & 1) {
         constexpr const char* sig = "void AI_007_TownEntities()";

@@ -30,12 +30,12 @@ internal static unsafe class TownAttackHooks
         uint wanted = ((flags & NPCMethod.TownAttack) != 0 ? 1u : 0u) | ((flags & NPCMethod.TownAttackDraw) != 0 ? 2u : 0u) | (chat ? 4u : 0u);
         if (IntPtr.Size == 4 && (wanted & 1) != 0)
         {
-            InstallProjectileAttack(type);
+            if (Host.Native()->InstallTownNPCHooks(type, 1, &Event) == 0) InstallProjectileAttack(type);
             wanted &= ~1u;
         }
         if (IntPtr.Size == 4 && (wanted & 2) != 0)
         {
-            InstallDraw(type);
+            if (Host.Native()->InstallTownNPCHooks(type, 2, &Event) == 0) InstallDraw(type);
             wanted &= ~2u;
         }
         if (wanted != 0 && Host.Native()->InstallTownNPCHooks(type, wanted, &Event) == 0)
@@ -46,7 +46,7 @@ internal static unsafe class TownAttackHooks
     {
         if (IntPtr.Size == 4)
         {
-            InstallProjectileAttack(-1);
+            if (Host.Native()->InstallTownNPCHooks(-1, 1, &Event) == 0) InstallProjectileAttack(-1);
             return;
         }
         if (Host.Native()->InstallTownNPCHooks(-1, 1, &Event) == 0) throw new InvalidOperationException("Town NPC attack hooks could not be installed for every NPC");

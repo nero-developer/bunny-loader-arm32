@@ -4,16 +4,18 @@
 
 ### Town NPCs and drawing
 
-- Route ARMv7 town attack drawing through DrawNPCExtras and three SpriteBatch overloads. Gun and swing callbacks can change the texture, frame, scale and position.
-- Use the current NPC during town AI to adjust swing dimensions, direct melee damage, knockback and magic light intensity.
-- Capture the texture from DrawItem_GetBasics and apply world item rotation and scale changes to the first matching sprite. Restore the previous scope after nested draws.
-- Use native flags to limit sprite and lighting callbacks to relevant operations.
+- Added ARMv7 stages for throwing, shooting, magic and melee inside AI_007_TownEntities. The adapter calls TownNPCAttackStrength and TownNPCAttackCooldown after damage calculation and before the game updates its attack timers. Both the base cooldown and random extra cooldown are passed by reference.
+- TownNPCAttackProj and TownNPCAttackProjSpeed can change projectile type, attack delay, speed, gravity correction and spread before launch. TownNPCAttackShoot can change the in-between-shots flag. Throwing uses the random vector call inside the active NPC attack.
+- Applied TownNPCAttackMagic to aura light and TownNPCAttackSwing to swing dimensions and the melee rectangle.
+- Added native DrawTownAttackGun and DrawTownAttackSwing stages in DrawNPCExtras. Mods receive the item texture, source rectangle, scale, holdout or swing size and swing offset.
+- Added PreDrawInWorld, PostDrawInWorld, PreDrawInInventory and PostDrawInInventory stages in DrawItem and DrawItemIcon. The inventory stage reads the game's frame, colors, origin, position and fitted scale. Cancelled draws still reach the post stage.
+- Adjusted inline item rendering for text with one or more zero RGB channels. Black remains excluded.
 
-### Known limitations
+### Compatibility and fallback behavior
 
-- The draw adapter depends on AI states and the first matching sprite call. Extra layers, custom animations and other overloads can behave differently. Inventory lighting and icon placement are estimates.
-- Projectile selection and speed are applied at spawn. Cooldown, shot intervals, delay, gravity correction and random spread still lack equivalent ARM32 timing. Swing dimensions do not guarantee full hitbox parity.
-- Loot callbacks wrap the loot routine. Their order can differ from ARM64. No build or device validation has been performed on this revision.
+The native stages target the local ARMv7 game library. The loader compares the expected instruction sequences before installing each stage group. These checks can reject a different game build. The managed fallbacks remain available for town attacks, NPC drawing and item drawing. They cannot reproduce all native timing changes, and some sprite and icon parameters are approximations. The inline color change is skipped if the expected sequence is absent.
+
+The NPC event mask covers AI, frame selection, effect reset, activity, regeneration, scaling, defaults and death. The system stage dispatcher accepts the player, NPC and item begin/end stages, gore end, transform and clock advance. This describes source coverage only. Loot event ordering can still differ from ARM64. This revision has not been compiled or run on a device.
 
 ### Earlier port work
 

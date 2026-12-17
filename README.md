@@ -29,8 +29,8 @@ The goal is to run the same C# mods as the upstream loader on devices with a 32-
 | --- | --- |
 | Launcher | Keeps tabs alive and reuses catalog data while scrolling. |
 | Runtime | Generates ARMv7 call frames for pointers, numeric arguments and value types. |
-| NPCs | Includes scaling, loot and town attack hooks. Timing and targeting still differ from ARM64. |
-| Drawing | Includes world items, inventory icons and town attack sprites. See [known limitations](CHANGELOG.md). |
+| NPCs | Town attacks include cooldown, delay, shot intervals, gravity, spread and melee dimensions. Scaling and loot hooks are also present. |
+| Drawing | Native stages cover world items, inventory icons and town attack sprites. See [fallback behavior](CHANGELOG.md#compatibility-and-fallback-behavior). |
 | Resource packs | Includes the Steam Workshop importer, subpack selection and XNB conversion. |
 
 ### Mod reports

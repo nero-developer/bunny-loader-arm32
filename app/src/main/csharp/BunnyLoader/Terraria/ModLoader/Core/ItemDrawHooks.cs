@@ -49,7 +49,7 @@ internal static unsafe class ItemDrawHooks
     static bool worldDrawn, inWorldCallback;
     static WorldArgs worldArgs;
 
-    static bool inventoryDrawn;
+    static bool inventoryDrawn, managedInventory;
     static InventoryArgs inventoryArgs;
 
     public static void Install(Func<string, bool> has, bool global)
@@ -60,16 +60,15 @@ internal static unsafe class ItemDrawHooks
             ItemHooks.Once("DrawWorld", () =>
             {
                 worldActive = (byte*)NativeMemory.AllocZeroed(1);
-                if (IntPtr.Size == 4)
-                {
-                    ArmDrawHooks.Install();
-                    On_Main.DrawItem_GetBasics += CaptureTexture;
-                    On_Main.DrawItem += DrawWorld;
-                    return;
-                }
                 if (Host.Native()->ItemDrawListen(World, &WorldPre, &WorldPost, worldActive) == 0)
                 {
-                    Log.Error("item hooks: the world item drawing stages are not hooked (PreDrawInWorld/PostDrawInWorld)");
+                    if (IntPtr.Size == 4)
+                    {
+                        ArmDrawHooks.Install();
+                        On_Main.DrawItem_GetBasics += CaptureTexture;
+                        On_Main.DrawItem += DrawWorld;
+                    }
+                    else Log.Error("item hooks: the world item drawing stages are not hooked (PreDrawInWorld/PostDrawInWorld)");
                     return;
                 }
                 On_Main.DrawItem_GetBasics += GetBasics;
@@ -81,7 +80,8 @@ internal static unsafe class ItemDrawHooks
             ItemHooks.Once("DrawInventory", () =>
             {
                 inventoryActive = (byte*)NativeMemory.AllocZeroed(1);
-                if (IntPtr.Size != 4 && Host.Native()->ItemDrawListen(Inventory, &InventoryPre, &InventoryPost, inventoryActive) == 0)
+                managedInventory = Host.Native()->ItemDrawListen(Inventory, &InventoryPre, &InventoryPost, inventoryActive) == 0;
+                if (managedInventory && IntPtr.Size != 4)
                 {
                     Log.Error("item hooks: the inventory item drawing stages are not hooked (PreDrawInInventory/PostDrawInInventory)");
                     return;
@@ -279,7 +279,7 @@ internal static unsafe class ItemDrawHooks
         }
         try
         {
-            if (wanted && IntPtr.Size == 4)
+            if (wanted && managedInventory)
             {
                 try
                 {
@@ -314,7 +314,7 @@ internal static unsafe class ItemDrawHooks
             call.Arg(flip);
             call.Arg(method);
             long result = ItemHooks.Original(ref call, hook, "ItemSlot.DrawItemIcon");
-            if (wanted && IntPtr.Size == 4) RunInventoryPost();
+            if (wanted && managedInventory) RunInventoryPost();
             return Abi.ToF32((ulong)result);
         }
         finally

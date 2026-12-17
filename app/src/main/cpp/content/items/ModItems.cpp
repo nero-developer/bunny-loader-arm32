@@ -418,6 +418,25 @@ void fixItemTagColorOnce() {
              describeMethodCode(print).c_str());
 }
 
+#elif defined(__arm__)
+void fixItemTagColorOnce() {
+    static const bool installed = [] {
+        const MethodInfo* print = itemTagMethod("PrintInline", 8);
+        const auto* code = print ? static_cast<const uint8_t*>(il2cpp::methodPointer(print)) : nullptr;
+        constexpr size_t offset = 0x66c;
+        constexpr uint32_t expected[] = {0xe3180cff, 0xa0000ce, 0xe3580401, 0x3a0000cc, 0xe21808ff, 0xa0000ca};
+        if (!code || std::memcmp(code + offset, expected, sizeof(expected))) return false;
+        // Packed RGBA has a nonzero RGB component exactly when the value is at least 256.
+        constexpr uint32_t compareRgb = 0xe3580c01;
+        constexpr uint32_t drawColored = 0x2a000003;
+        if (!replaceInstruction(code, offset, expected[0], compareRgb)) return false;
+        if (replaceInstruction(code, offset + 4, expected[1], drawColored)) return true;
+        replaceInstruction(code, offset, compareRgb, expected[0]);
+        return false;
+    }();
+    (void)installed;
+}
+
 #endif
 
 bool gameReady(int size) {
@@ -614,7 +633,7 @@ std::atomic<ItemsInstalledHook> g_installedHooks[kMaxInstalledHooks]{};
 }
 
 void tickModItems() {
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__arm__)
     fixItemTagColorOnce();
 #endif
     const int total = g_total.load(std::memory_order_acquire);
